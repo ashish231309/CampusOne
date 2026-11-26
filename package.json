@@ -1,0 +1,33 @@
+{
+  "name": "campusone",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CampusOne — Smart College Campus ERP monorepo (backend, web, mobile).",
+  "license": "MIT",
+  "author": "Ashish Kumar",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "workspaces": [
+    "backend",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently --names api,web --prefix-colors magenta,cyan \"npm:dev:backend\" \"npm:dev:web\"",
+    "dev:backend": "npm run dev --workspace backend",
+    "dev:web": "npm run dev --workspace web",
+    "dev:mobile": "npm --prefix mobile run start",
+    "start": "npm run start --workspace backend",
+    "build:web": "npm run build --workspace web",
+    "lint": "npm run lint --workspaces --if-present",
+    "verify": "npm run verify --workspace backend",
+    "prisma:validate": "npm run prisma:validate --workspace backend",
+    "prisma:generate": "npm run prisma:generate --workspace backend",
+    "prisma:migrate": "npm run prisma:migrate --workspace backend",
+    "prisma:seed": "npm run prisma:seed --workspace backend"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.5"
+  }
+}
