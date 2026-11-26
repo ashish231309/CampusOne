@@ -1,8 +1,10 @@
+import axios from 'axios';
 import { appConfig } from '../config/app.js';
 
 /**
- * Normalised API failure so components can inspect `error.details` or
- * `error.code` consistently across network errors and HTTP responses.
+ * Normalised API failure so components can inspect `error.details`,
+ * `error.status`, or `error.code` consistently across Axios responses and
+ * network errors.
  */
 export class ApiRequestError extends Error {
   constructor(message, { status = 0, code = 'UNKNOWN', details = null } = {}) {
@@ -27,6 +29,10 @@ export class ApiRequestError extends Error {
 
   get isNotFound() {
     return this.status === 404;
+  }
+
+  get isConflict() {
+    return this.status === 409;
   }
 
   get isValidationError() {
@@ -54,12 +60,19 @@ export const authToken = {
   },
 };
 
-const CREDENTIAL_ENDPOINTS = ['/auth/login', '/auth/refresh'];
+const AUTH_SKIP_REFRESH_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout'];
+
 const unauthorizedListeners = new Set();
+const tokenRefreshListeners = new Set();
 
 export const onUnauthorized = (listener) => {
   unauthorizedListeners.add(listener);
   return () => unauthorizedListeners.delete(listener);
+};
+
+export const onTokenRefreshed = (listener) => {
+  tokenRefreshListeners.add(listener);
+  return () => tokenRefreshListeners.delete(listener);
 };
 
 const notifyUnauthorized = () => {
@@ -67,103 +80,162 @@ const notifyUnauthorized = () => {
   unauthorizedListeners.forEach((listener) => listener());
 };
 
-const buildUrl = (path) => `${appConfig.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`;
-
-const parseBody = async (response) => {
-  if (response.status === 204) return null;
-  const text = await response.text();
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
+const notifyTokenRefreshed = (sessionData) => {
+  tokenRefreshListeners.forEach((listener) => listener(sessionData));
 };
 
-const request = async (path, { method = 'GET', body, query, signal, timeout } = {}) => {
-  const url = new URL(buildUrl(path), window.location.origin);
+const shouldSkipRefresh = (url = '') =>
+  AUTH_SKIP_REFRESH_PATHS.some((path) => String(url).includes(path));
 
-  if (query) {
-    Object.entries(query).forEach(([key, value]) => {
-      if (value === undefined || value === null || value === '') return;
-      url.searchParams.set(key, value);
-    });
-  }
+const normaliseAxiosError = (error) => {
+  if (error instanceof ApiRequestError) return error;
 
-  const controller = new AbortController();
-  if (signal?.aborted) {
-    throw new ApiRequestError('The request was superseded before it was sent.', {
+  if (axios.isCancel(error) || error?.code === 'ERR_CANCELED') {
+    return new ApiRequestError('The request was superseded before it completed.', {
       code: 'CANCELLED',
     });
   }
 
-  const abortTimer = setTimeout(() => controller.abort(), timeout ?? appConfig.apiTimeoutMs);
-  const abortFromCaller = () => controller.abort();
-  signal?.addEventListener('abort', abortFromCaller);
-
-  const token = authToken.get();
-  const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  try {
-    const response = await fetch(url, {
-      method,
-      headers,
-      credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
+  if (error?.code === 'ECONNABORTED') {
+    return new ApiRequestError('The request took too long and was cancelled.', {
+      code: 'TIMEOUT',
     });
-
-    const payload = await parseBody(response);
-
-    if (!response.ok) {
-      if (response.status === 401 && token && !CREDENTIAL_ENDPOINTS.includes(path)) {
-        notifyUnauthorized();
-      }
-
-      throw new ApiRequestError(
-        payload?.error?.message ?? `The request failed with status ${response.status}.`,
-        {
-          status: response.status,
-          code: payload?.error?.code ?? 'REQUEST_FAILED',
-          details: payload?.error?.details ?? null,
-        },
-      );
-    }
-
-    return { data: payload?.data ?? null, meta: payload?.meta ?? null };
-  } catch (error) {
-    if (error instanceof ApiRequestError) throw error;
-
-    if (error?.name === 'AbortError') {
-      if (signal?.aborted) {
-        throw new ApiRequestError('The request was superseded by a newer one.', {
-          code: 'CANCELLED',
-        });
-      }
-
-      throw new ApiRequestError('The request took too long and was cancelled.', {
-        code: 'TIMEOUT',
-      });
-    }
-
-    throw new ApiRequestError(
-      'CampusOne could not reach the API. Make sure the backend server is running and try again.',
-      { code: 'NETWORK_ERROR' },
-    );
-  } finally {
-    clearTimeout(abortTimer);
-    signal?.removeEventListener('abort', abortFromCaller);
   }
+
+  if (error?.response) {
+    const { status, data } = error.response;
+    return new ApiRequestError(
+      data?.error?.message ?? `The request failed with status ${status}.`,
+      {
+        status,
+        code: data?.error?.code ?? 'REQUEST_FAILED',
+        details: data?.error?.details ?? null,
+      },
+    );
+  }
+
+  return new ApiRequestError(
+    'CampusOne could not reach the API. Make sure the backend server is running and try again.',
+    { code: 'NETWORK_ERROR' },
+  );
+};
+
+/**
+ * Shared Axios instance for the entire web app.
+ * Sends credentials (httpOnly refresh cookie) and automatically attaches the
+ * in-memory Bearer access token.
+ */
+export const httpClient = axios.create({
+  baseURL: appConfig.apiBaseUrl,
+  timeout: appConfig.apiTimeoutMs,
+  withCredentials: true,
+  headers: {
+    Accept: 'application/json',
+  },
+});
+
+httpClient.interceptors.request.use((config) => {
+  const token = authToken.get();
+  if (token && !config.headers?.Authorization) {
+    config.headers = config.headers ?? {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+/**
+ * Single-flight refresh promise so concurrent 401 responses share one refresh
+ * request instead of racing and triggering refresh token replay revocation.
+ */
+let activeRefreshPromise = null;
+
+const refreshAccessToken = async () => {
+  if (!activeRefreshPromise) {
+    activeRefreshPromise = axios
+      .post(
+        `${appConfig.apiBaseUrl}/auth/refresh`,
+        {},
+        {
+          withCredentials: true,
+          timeout: appConfig.apiTimeoutMs,
+          headers: { Accept: 'application/json' },
+        },
+      )
+      .then((response) => {
+        const sessionData = response.data?.data ?? null;
+        if (!sessionData?.accessToken) {
+          throw new Error('Refresh response did not include an access token.');
+        }
+        authToken.set(sessionData.accessToken);
+        notifyTokenRefreshed(sessionData);
+        return sessionData;
+      })
+      .finally(() => {
+        activeRefreshPromise = null;
+      });
+  }
+
+  return activeRefreshPromise;
+};
+
+httpClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error?.config;
+
+    if (
+      error?.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !shouldSkipRefresh(originalRequest.url)
+    ) {
+      originalRequest._retry = true;
+
+      try {
+        const refreshed = await refreshAccessToken();
+        originalRequest.headers = originalRequest.headers ?? {};
+        originalRequest.headers.Authorization = `Bearer ${refreshed.accessToken}`;
+        return httpClient(originalRequest);
+      } catch (refreshError) {
+        notifyUnauthorized();
+        return Promise.reject(normaliseAxiosError(refreshError));
+      }
+    }
+
+    return Promise.reject(normaliseAxiosError(error));
+  },
+);
+
+const cleanParams = (query) => {
+  if (!query) return undefined;
+  const entries = Object.entries(query).filter(
+    ([, value]) => value !== undefined && value !== null && value !== '',
+  );
+  return entries.length ? Object.fromEntries(entries) : undefined;
+};
+
+const runRequest = async (method, path, { body, query, signal, timeout } = {}) => {
+  const response = await httpClient.request({
+    method,
+    url: path.startsWith('/') ? path : `/${path}`,
+    data: body,
+    params: cleanParams(query),
+    signal,
+    timeout: timeout ?? appConfig.apiTimeoutMs,
+  });
+
+  return {
+    data: response.data?.data ?? null,
+    meta: response.data?.meta ?? null,
+  };
 };
 
 export const apiRequest = {
-  get: (path, options) => request(path, { ...options, method: 'GET' }),
-  post: (path, body, options) => request(path, { ...options, method: 'POST', body }),
-  patch: (path, body, options) => request(path, { ...options, method: 'PATCH', body }),
-  put: (path, body, options) => request(path, { ...options, method: 'PUT', body }),
-  delete: (path, options) => request(path, { ...options, method: 'DELETE' }),
+  get: (path, options) => runRequest('GET', path, options),
+  post: (path, body, options) => runRequest('POST', path, { ...options, body }),
+  patch: (path, body, options) => runRequest('PATCH', path, { ...options, body }),
+  put: (path, body, options) => runRequest('PUT', path, { ...options, body }),
+  delete: (path, options) => runRequest('DELETE', path, options),
 };
 
 const unwrap = (call) => async (path, bodyOrOptions, maybeOptions) => {

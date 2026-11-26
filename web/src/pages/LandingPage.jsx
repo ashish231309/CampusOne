@@ -106,7 +106,7 @@ const CAMPUS_ROLES_PREVIEW = [
 
 export default function LandingPage() {
   useDocumentTitle();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, dashboardPath } = useAuth();
   const scopeRef = useRef(null);
   const prefersReducedMotion = useReducedMotion();
 
@@ -138,14 +138,14 @@ export default function LandingPage() {
             Sign in
           </Link>
           <Link
-            to={isAuthenticated ? paths.session : paths.login}
+            to={isAuthenticated ? dashboardPath : paths.login}
             className={buttonClasses({
               variant: 'primary',
               size: 'sm',
               className: 'hidden sm:inline-flex',
             })}
           >
-            {isAuthenticated ? 'View session' : 'Open portal'}
+            {isAuthenticated ? 'Open dashboard' : 'Open portal'}
           </Link>
         </nav>
       </header>
@@ -174,10 +174,10 @@ export default function LandingPage() {
 
             <div data-hero="actions" className="mt-8 flex flex-wrap items-center gap-3">
               <Link
-                to={isAuthenticated ? paths.session : paths.login}
+                to={isAuthenticated ? dashboardPath : paths.login}
                 className={buttonClasses({ size: 'lg' })}
               >
-                {isAuthenticated ? 'Open active session' : 'Sign in to CampusOne'}
+                {isAuthenticated ? 'Open your dashboard' : 'Sign in to CampusOne'}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <a
@@ -214,7 +214,7 @@ export default function LandingPage() {
                   <p className="text-body font-semibold text-ink">Role architecture</p>
                   <p className="text-meta text-muted">Server-enforced RBAC & department scopes</p>
                 </div>
-                <Badge tone="beige">Stage 1</Badge>
+                <Badge tone="beige">4 Roles</Badge>
               </div>
 
               <ul className="mt-4 space-y-2.5">

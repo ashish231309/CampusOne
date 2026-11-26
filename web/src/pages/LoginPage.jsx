@@ -20,18 +20,20 @@ const schema = {
 
 export default function LoginPage() {
   useDocumentTitle();
-  const { login, isAuthenticated, sessionEndedReason } = useAuth();
+  const { login, isAuthenticated, dashboardPath, sessionEndedReason } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
 
   const from = location.state?.from;
-  const redirectTo = from ? `${from.pathname}${from.search ?? ''}` : paths.session;
+  const redirectTo = from ? `${from.pathname}${from.search ?? ''}` : dashboardPath;
   const endReason = location.state?.reason ?? sessionEndedReason;
 
   useEffect(() => {
-    if (isAuthenticated) navigate(redirectTo, { replace: true });
+    if (isAuthenticated && redirectTo && redirectTo !== paths.login) {
+      navigate(redirectTo, { replace: true });
+    }
   }, [isAuthenticated, navigate, redirectTo]);
 
   const form = useForm({

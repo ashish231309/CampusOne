@@ -11,7 +11,7 @@ import { cx } from '../utils/cx.js';
 
 export default function NotFoundPage({ variant = 'standalone' }) {
   useDocumentTitle();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, dashboardPath } = useAuth();
 
   const entrance =
     variant === 'app'
@@ -45,8 +45,8 @@ export default function NotFoundPage({ variant = 'standalone' }) {
         </p>
 
         <div className="mt-7 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Link to={isAuthenticated ? paths.session : paths.login} className={buttonClasses({})}>
-            {isAuthenticated ? 'View active session' : 'Sign in'}
+          <Link to={isAuthenticated ? dashboardPath : paths.login} className={buttonClasses({})}>
+            {isAuthenticated ? 'Go to dashboard' : 'Sign in'}
           </Link>
           <Link to={paths.home} className={buttonClasses({ variant: 'secondary' })}>
             Back to home

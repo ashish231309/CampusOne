@@ -32,12 +32,21 @@ export const errorMessage = (error, fallback = 'Something unexpected went wrong.
   return error.message || fallback;
 };
 
-/** Field-level messages from a 422, ready to merge into a form. */
+/** Field-level messages from a 422 or 409 conflict, ready to merge into a form. */
 export const fieldErrors = (error) => {
-  if (!(error instanceof ApiRequestError) || !error.details) return {};
+  if (!(error instanceof ApiRequestError) || !error.details || typeof error.details !== 'object') {
+    return {};
+  }
+
+  const nested =
+    error.details.fieldErrors && typeof error.details.fieldErrors === 'object'
+      ? error.details.fieldErrors
+      : {};
 
   return Object.fromEntries(
-    Object.entries(error.details).filter(([, message]) => typeof message === 'string'),
+    [...Object.entries(error.details), ...Object.entries(nested)].filter(
+      ([, message]) => typeof message === 'string',
+    ),
   );
 };
 
