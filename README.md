@@ -32,7 +32,7 @@ CampusOne/
 ## Tech Stack
 
 - **Backend**: Node.js, Express 5, Prisma ORM, PostgreSQL, Zod validation, JWT (15-minute access token + 7-day rotating refresh token), bcrypt, Helmet, CORS, Express Rate Limit
-- **Web**: React 19, Vite 8, Tailwind CSS 4, React Router 7, Motion, GSAP, Lucide Icons
+- **Web**: React 19, Vite 8, Tailwind CSS 4, React Router 7, Axios, Motion, GSAP, Lucide Icons
 - **Mobile**: React Native, Expo Dev Client (`expo-dev-client`), `expo-secure-store` (Android Keystore / iOS Keychain token storage)
 
 ---
@@ -131,15 +131,16 @@ npm run prisma:migrate
 npm run prisma:seed
 ```
 
-Seeded local accounts (default password: `CampusOne@123`, configurable via `SEED_DEFAULT_PASSWORD`):
+Seeded local accounts (default password: `CampusOne@123`, configurable via `SEED_DEFAULT_PASSWORD`), plus sample CSE/ECE departments, courses, and weekly timetable slots:
 
 | Role | Email | `department_scope` |
 | --- | --- | --- |
 | `admin` | `admin@campusone.edu` | `null` |
 | `authority` (Registrar) | `registrar@campusone.edu` | `ALL` |
 | `authority` (HOD CSE) | `hod.cse@campusone.edu` | `CSE` |
-| `faculty` | `faculty@campusone.edu` | `null` |
-| `student` | `student@campusone.edu` | `null` |
+| `faculty` (CSE) | `faculty@campusone.edu` | `null` |
+| `faculty` (ECE) | `faculty.ece@campusone.edu` | `null` |
+| `student` (CSE Sec A) | `student@campusone.edu` | `null` |
 
 ### 4. Run the application
 
@@ -162,9 +163,24 @@ npm run start            # starts Metro with --dev-client
 
 ---
 
-## API Endpoints (Stage 1)
+## Web Role Dashboards
 
-All responses use `{ success: true, data, meta? }` on success and `{ success: false, error: { code, message, details? } }` on error.
+After signing in at `/login`, users are routed automatically to their role-specific workspace:
+
+| Role | Dashboard Route | Timetable Route | Access |
+| --- | --- | --- | --- |
+| `student` | `/student` | `/student/timetable` | Read-only weekly schedule for own department & section |
+| `faculty` | `/faculty` | `/faculty/timetable` | Read-only weekly teaching schedule for assigned lectures |
+| `authority` | `/authority` | `/authority/timetable` | Create, edit & delete slots within `department_scope` (or `ALL`) |
+| `admin` | `/admin` | `/admin/timetable` | Full campus-wide master timetable CRUD |
+
+---
+
+## API Endpoints
+
+All responses use `{ success: true, data, meta? }` on success and `{ success: false, error: { code, message, details? } }` on error. All write operations record entries in `AuditLog`.
+
+### Health & Authentication
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
@@ -174,13 +190,23 @@ All responses use `{ success: true, data, meta? }` on success and `{ success: fa
 | `POST` | `/api/auth/logout` | Optional | Revokes active refresh token family and clears refresh cookie |
 | `GET` | `/api/auth/me` | Bearer JWT | Returns current user identity, role, `department_scope`, and linked profile |
 
+### Core Academic CRUD & Timetable
+
+| Resource | Endpoints | Read Access | Write Access |
+| --- | --- | --- | --- |
+| Departments | `GET/POST /api/departments`, `GET/PATCH/DELETE /api/departments/:id` | All authenticated roles | `admin` only |
+| Courses | `GET/POST /api/courses`, `GET/PATCH/DELETE /api/courses/:id` | All roles (`authority` filtered by `department_scope`) | `admin` only |
+| Faculty | `GET/POST /api/faculty`, `GET/PATCH/DELETE /api/faculty/:id` | All roles (`authority` filtered by `department_scope`) | `admin` only |
+| Students | `GET/POST /api/students`, `GET/PATCH/DELETE /api/students/:id` | `admin` (all), `authority` (own `department_scope`), `faculty` (assigned timetable classes only), `student` (own record only) | `admin` (all), `authority` (own `department_scope`) |
+| Timetable | `GET/POST /api/timetable`, `GET/PATCH/DELETE /api/timetable/:id` | `admin` (all), `authority` (`department_scope`), `faculty` (own teaching slots), `student` (own department & section) | `admin` (all), `authority` (`department_scope`). Rejects overlapping faculty or room bookings with `409 CONFLICT`. |
+
 ---
 
 ## Verification & Quality Checks
 
 ```bash
 npm run prisma:validate   # validates Prisma schema syntax and relations
-npm run verify            # runs Stage 1 auth, RBAC, validation, error-handling & audit-log checks
+npm run verify            # runs auth, RBAC, core CRUD, timetable conflict & audit-log verification suites
 npm run lint              # runs ESLint across backend and web
 npm run build:web         # verifies production web bundle
 ```
