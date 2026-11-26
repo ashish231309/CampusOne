@@ -1,0 +1,431 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  student
+  faculty
+  authority
+  admin
+}
+
+enum UserStatus {
+  active
+  blocked
+}
+
+enum DeviceType {
+  classroom
+  lab
+  library
+}
+
+enum AttendanceSource {
+  biometric
+  manual
+  qr_event
+}
+
+enum AttendanceStatus {
+  present
+  absent
+  late
+  excused
+  entry
+  exit
+}
+
+enum ExamType {
+  class_test
+  assignment
+  sessional
+  end_sem
+}
+
+enum FeeStatus {
+  pending
+  partial
+  paid
+  overdue
+}
+
+enum DisciplinaryActionType {
+  block
+  restrict
+}
+
+// -----------------------------------------------------------------------------
+// Identity & Authentication
+// -----------------------------------------------------------------------------
+
+model User {
+  id               String     @id @default(cuid())
+  name             String
+  email            String     @unique
+  password_hash    String
+  role             UserRole
+  department_scope String?
+  status           UserStatus @default(active)
+  created_at       DateTime   @default(now())
+  updated_at       DateTime   @updatedAt
+
+  student_profile     Student?
+  faculty_profile     Faculty?
+  refresh_tokens      RefreshToken[]
+  created_events      Event[]           @relation("EventCreator")
+  graded_results      Result[]          @relation("ResultGrader")
+  imposed_fines       Fine[]            @relation("FineImposer")
+  posted_notices      Notice[]          @relation("NoticePoster")
+  disciplinary_issued DisciplinaryLog[] @relation("DisciplinaryAuthority")
+  audit_logs          AuditLog[]        @relation("AuditActor")
+
+  @@index([role])
+  @@index([status])
+  @@index([department_scope])
+  @@map("users")
+}
+
+model RefreshToken {
+  id             String    @id @default(cuid())
+  user_id        String
+  token_hash     String    @unique
+  family_id      String
+  expires_at     DateTime
+  revoked_at     DateTime?
+  replaced_by_id String?
+  user_agent     String?
+  ip_address     String?
+  created_at     DateTime  @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([family_id])
+  @@index([expires_at])
+  @@map("refresh_tokens")
+}
+
+// -----------------------------------------------------------------------------
+// Core Academic Entities
+// -----------------------------------------------------------------------------
+
+model Student {
+  id                       String  @id @default(cuid())
+  user_id                  String  @unique
+  roll_no                  String  @unique
+  name                     String
+  year                     Int
+  course                   String
+  section                  String
+  department               String
+  contact_info             Json?
+  fingerprint_template_ref String? @unique
+
+  user                User                @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  attendance_records  Attendance[]
+  results             Result[]
+  fees                Fee[]
+  fines               Fine[]
+  disciplinary_logs   DisciplinaryLog[]
+  assessment_attempts AssessmentAttempt[]
+
+  @@index([department, year])
+  @@index([course, section])
+  @@map("students")
+}
+
+model Faculty {
+  id          String @id @default(cuid())
+  user_id     String @unique
+  department  String
+  designation String
+
+  user            User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  timetable_slots Timetable[]
+  assessments     Assessment[]
+
+  @@index([department])
+  @@map("faculty")
+}
+
+model Department {
+  id   String @id @default(cuid())
+  name String @unique
+  code String @unique
+
+  courses Course[]
+
+  @@map("departments")
+}
+
+model Course {
+  id            String @id @default(cuid())
+  name          String
+  code          String @unique
+  department_id String
+  credits       Int
+
+  department         Department   @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  timetable_slots    Timetable[]
+  attendance_records Attendance[]
+  exams              Exam[]
+  assessments        Assessment[]
+
+  @@index([department_id])
+  @@map("courses")
+}
+
+model Timetable {
+  id         String @id @default(cuid())
+  course_id  String
+  faculty_id String
+  room       String
+  day        String
+  start_time String
+  end_time   String
+  section    String
+
+  course  Course  @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  faculty Faculty @relation(fields: [faculty_id], references: [id], onDelete: Restrict)
+
+  @@index([faculty_id, day])
+  @@index([room, day])
+  @@index([course_id, section])
+  @@map("timetables")
+}
+
+// -----------------------------------------------------------------------------
+// Smart Attendance & Events
+// -----------------------------------------------------------------------------
+
+model Device {
+  id           String     @id @default(cuid())
+  device_code  String     @unique
+  type         DeviceType
+  mapped_room  String
+  api_key_hash String?
+  is_active    Boolean    @default(true)
+
+  attendance_records Attendance[]
+
+  @@index([type])
+  @@index([mapped_room])
+  @@map("devices")
+}
+
+model Event {
+  id                String   @id @default(cuid())
+  title             String
+  venue             String
+  start_time        DateTime
+  end_time          DateTime
+  geofence_lat      Float
+  geofence_lng      Float
+  geofence_radius_m Int
+  created_by        String
+
+  creator            User         @relation("EventCreator", fields: [created_by], references: [id], onDelete: Restrict)
+  attendance_records Attendance[]
+
+  @@index([start_time, end_time])
+  @@index([created_by])
+  @@map("events")
+}
+
+model Attendance {
+  id         String           @id @default(cuid())
+  student_id String
+  course_id  String?
+  source     AttendanceSource
+  status     AttendanceStatus @default(present)
+  timestamp  DateTime         @default(now())
+  device_id  String?
+  event_id   String?
+
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  course  Course? @relation(fields: [course_id], references: [id], onDelete: SetNull)
+  device  Device? @relation(fields: [device_id], references: [id], onDelete: SetNull)
+  event   Event?  @relation(fields: [event_id], references: [id], onDelete: SetNull)
+
+  @@index([student_id, timestamp])
+  @@index([course_id, timestamp])
+  @@index([device_id])
+  @@index([event_id])
+  @@map("attendance")
+}
+
+// -----------------------------------------------------------------------------
+// Exams, Results, Fees, Fines & Notices
+// -----------------------------------------------------------------------------
+
+model Exam {
+  id        String   @id @default(cuid())
+  course_id String
+  type      ExamType
+  title     String
+  semester  Int
+  max_marks Float
+
+  course  Course   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  results Result[]
+
+  @@index([course_id, semester])
+  @@map("exams")
+}
+
+model Result {
+  id             String   @id @default(cuid())
+  student_id     String
+  exam_id        String
+  marks_obtained Float
+  graded_by      String
+  created_at     DateTime @default(now())
+
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  exam    Exam    @relation(fields: [exam_id], references: [id], onDelete: Cascade)
+  grader  User    @relation("ResultGrader", fields: [graded_by], references: [id], onDelete: Restrict)
+
+  @@unique([student_id, exam_id])
+  @@index([student_id])
+  @@index([exam_id])
+  @@map("results")
+}
+
+model Fee {
+  id           String    @id @default(cuid())
+  student_id   String
+  total_amount Decimal   @db.Decimal(10, 2)
+  paid_amount  Decimal   @default(0) @db.Decimal(10, 2)
+  due_date     DateTime
+  status       FeeStatus @default(pending)
+
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id, status])
+  @@index([due_date])
+  @@map("fees")
+}
+
+model Fine {
+  id         String   @id @default(cuid())
+  student_id String
+  amount     Decimal  @db.Decimal(10, 2)
+  reason     String
+  imposed_by String
+  created_at DateTime @default(now())
+
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  imposer User    @relation("FineImposer", fields: [imposed_by], references: [id], onDelete: Restrict)
+
+  @@index([student_id])
+  @@index([imposed_by])
+  @@map("fines")
+}
+
+model Notice {
+  id             String   @id @default(cuid())
+  title          String
+  content        String
+  target_scope   String
+  posted_by      String
+  attachment_url String?
+  created_at     DateTime @default(now())
+
+  poster User @relation("NoticePoster", fields: [posted_by], references: [id], onDelete: Restrict)
+
+  @@index([target_scope])
+  @@index([created_at])
+  @@map("notices")
+}
+
+model DisciplinaryLog {
+  id           String                 @id @default(cuid())
+  student_id   String
+  authority_id String
+  action_type  DisciplinaryActionType
+  reason       String
+  created_at   DateTime               @default(now())
+
+  student   Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  authority User    @relation("DisciplinaryAuthority", fields: [authority_id], references: [id], onDelete: Restrict)
+
+  @@index([student_id])
+  @@index([authority_id])
+  @@map("disciplinary_logs")
+}
+
+// -----------------------------------------------------------------------------
+// Assessments & Anti-Cheating Attempts
+// -----------------------------------------------------------------------------
+
+model Assessment {
+  id                 String   @id @default(cuid())
+  course_id          String
+  faculty_id         String
+  title              String
+  duration_min       Int
+  question_bank_json Json
+  randomize          Boolean  @default(true)
+  created_at         DateTime @default(now())
+
+  course   Course              @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  faculty  Faculty             @relation(fields: [faculty_id], references: [id], onDelete: Restrict)
+  attempts AssessmentAttempt[]
+
+  @@index([course_id])
+  @@index([faculty_id])
+  @@map("assessments")
+}
+
+model AssessmentAttempt {
+  id                  String    @id @default(cuid())
+  assessment_id       String
+  student_id          String
+  seed                String
+  answers_json        Json?
+  score               Float?
+  flagged_events_json Json      @default("[]")
+  auto_submitted      Boolean   @default(false)
+  started_at          DateTime  @default(now())
+  submitted_at        DateTime?
+
+  assessment Assessment @relation(fields: [assessment_id], references: [id], onDelete: Cascade)
+  student    Student    @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@unique([assessment_id, student_id])
+  @@index([assessment_id])
+  @@index([student_id])
+  @@map("assessment_attempts")
+}
+
+// -----------------------------------------------------------------------------
+// Immutable System Audit Log
+// -----------------------------------------------------------------------------
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  actor_user_id String?
+  action        String
+  target_type   String
+  target_id     String?
+  details_json  Json?
+  created_at    DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actor_user_id], references: [id], onDelete: SetNull)
+
+  @@index([actor_user_id])
+  @@index([action])
+  @@index([target_type, target_id])
+  @@index([created_at])
+  @@map("audit_logs")
+}
