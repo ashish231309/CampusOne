@@ -22,20 +22,53 @@ async function main() {
     create: { name: 'Computer Science and Engineering', code: 'CSE' },
   });
 
-  await prisma.department.upsert({
+  const ece = await prisma.department.upsert({
     where: { code: 'ECE' },
     update: {},
     create: { name: 'Electronics and Communication Engineering', code: 'ECE' },
   });
 
-  // Sample course
-  await prisma.course.upsert({
+  // Core courses
+  const cs301 = await prisma.course.upsert({
     where: { code: 'CS301' },
     update: {},
     create: {
       name: 'Database Management Systems',
       code: 'CS301',
       department_id: cse.id,
+      credits: 4,
+    },
+  });
+
+  const cs302 = await prisma.course.upsert({
+    where: { code: 'CS302' },
+    update: {},
+    create: {
+      name: 'Operating Systems',
+      code: 'CS302',
+      department_id: cse.id,
+      credits: 4,
+    },
+  });
+
+  const cs303 = await prisma.course.upsert({
+    where: { code: 'CS303' },
+    update: {},
+    create: {
+      name: 'Computer Networks',
+      code: 'CS303',
+      department_id: cse.id,
+      credits: 3,
+    },
+  });
+
+  const ec201 = await prisma.course.upsert({
+    where: { code: 'EC201' },
+    update: {},
+    create: {
+      name: 'Digital Signal Processing',
+      code: 'EC201',
+      department_id: ece.id,
       credits: 4,
     },
   });
@@ -82,7 +115,7 @@ async function main() {
     },
   });
 
-  // 4. Faculty account
+  // 4. Faculty accounts
   const facultyUser = await prisma.user.upsert({
     where: { email: 'faculty@campusone.edu' },
     update: {},
@@ -96,13 +129,36 @@ async function main() {
     },
   });
 
-  await prisma.faculty.upsert({
+  const cseFaculty = await prisma.faculty.upsert({
     where: { user_id: facultyUser.id },
     update: {},
     create: {
       user_id: facultyUser.id,
       department: 'CSE',
       designation: 'Associate Professor',
+    },
+  });
+
+  const facultyUser2 = await prisma.user.upsert({
+    where: { email: 'faculty.ece@campusone.edu' },
+    update: {},
+    create: {
+      name: 'Dr. Siddharth Rao',
+      email: 'faculty.ece@campusone.edu',
+      password_hash: passwordHash,
+      role: 'faculty',
+      department_scope: null,
+      status: 'active',
+    },
+  });
+
+  const eceFaculty = await prisma.faculty.upsert({
+    where: { user_id: facultyUser2.id },
+    update: {},
+    create: {
+      user_id: facultyUser2.id,
+      department: 'ECE',
+      designation: 'Professor',
     },
   });
 
@@ -138,7 +194,88 @@ async function main() {
     },
   });
 
-  console.log('Seed completed. Local development accounts are ready.');
+  // 6. Sample weekly timetable slots (idempotent seed)
+  const existingSlots = await prisma.timetable.count();
+  if (existingSlots === 0) {
+    await prisma.timetable.createMany({
+      data: [
+        {
+          course_id: cs301.id,
+          faculty_id: cseFaculty.id,
+          room: 'LH-201',
+          day: 'Monday',
+          start_time: '09:00',
+          end_time: '10:00',
+          section: 'A',
+        },
+        {
+          course_id: cs302.id,
+          faculty_id: cseFaculty.id,
+          room: 'LH-201',
+          day: 'Monday',
+          start_time: '11:00',
+          end_time: '12:00',
+          section: 'A',
+        },
+        {
+          course_id: cs303.id,
+          faculty_id: cseFaculty.id,
+          room: 'LAB-104',
+          day: 'Tuesday',
+          start_time: '10:00',
+          end_time: '11:30',
+          section: 'A',
+        },
+        {
+          course_id: cs301.id,
+          faculty_id: cseFaculty.id,
+          room: 'LH-201',
+          day: 'Wednesday',
+          start_time: '09:00',
+          end_time: '10:00',
+          section: 'A',
+        },
+        {
+          course_id: cs302.id,
+          faculty_id: cseFaculty.id,
+          room: 'LH-204',
+          day: 'Thursday',
+          start_time: '14:00',
+          end_time: '15:00',
+          section: 'A',
+        },
+        {
+          course_id: cs303.id,
+          faculty_id: cseFaculty.id,
+          room: 'LH-201',
+          day: 'Friday',
+          start_time: '10:00',
+          end_time: '11:00',
+          section: 'A',
+        },
+        {
+          course_id: ec201.id,
+          faculty_id: eceFaculty.id,
+          room: 'EC-105',
+          day: 'Monday',
+          start_time: '09:00',
+          end_time: '10:00',
+          section: 'A',
+        },
+        {
+          course_id: ec201.id,
+          faculty_id: eceFaculty.id,
+          room: 'EC-LAB-2',
+          day: 'Wednesday',
+          start_time: '14:00',
+          end_time: '16:00',
+          section: 'A',
+        },
+      ],
+    });
+  }
+
+  console.log('Seed completed. Local development accounts and sample timetable slots are ready.');
 }
 
 main()
