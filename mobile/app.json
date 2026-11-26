@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "CampusOne",
+    "slug": "campusone",
+    "scheme": "campusone",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#f7f4f1",
+      "resizeMode": "contain"
+    },
+    "android": {
+      "package": "com.campusone.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#ddd0c8"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.campusone.app",
+      "supportsTablet": false
+    },
+    "plugins": [
+      "expo-dev-client",
+      "expo-secure-store"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": ""
+      }
+    }
+  }
+}
