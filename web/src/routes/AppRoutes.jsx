@@ -30,6 +30,14 @@ const StudentAttendancePage = lazy(() => import('../pages/student/StudentAttenda
 const StudentFeesPage = lazy(() => import('../pages/student/StudentFeesPage.jsx'));
 const StudentFinesPage = lazy(() => import('../pages/student/StudentFinesPage.jsx'));
 const StudentProfilePage = lazy(() => import('../pages/student/StudentProfilePage.jsx'));
+const StudentResultsPage = lazy(() => import('../pages/student/StudentResultsPage.jsx'));
+const StudentAssessmentsPage = lazy(() => import('../pages/student/StudentAssessmentsPage.jsx'));
+const AssessmentRunnerPage = lazy(() => import('../pages/student/AssessmentRunnerPage.jsx'));
+
+const FacultyDashboardPage = lazy(() => import('../pages/faculty/FacultyDashboardPage.jsx'));
+const FacultyAttendancePage = lazy(() => import('../pages/faculty/FacultyAttendancePage.jsx'));
+const FacultyMarksPage = lazy(() => import('../pages/faculty/FacultyMarksPage.jsx'));
+const FacultyAssessmentsPage = lazy(() => import('../pages/faculty/FacultyAssessmentsPage.jsx'));
 
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage.jsx'));
 
@@ -51,6 +59,9 @@ export const AppRoutes = () => (
           <Route path={paths.studentDashboard} element={<StudentDashboardPage />} />
           <Route path={paths.studentAttendance} element={<StudentAttendancePage />} />
           <Route path={paths.studentTimetable} element={<TimetablePage />} />
+          <Route path={paths.studentAssessments} element={<StudentAssessmentsPage />} />
+          <Route path={paths.studentAssessmentTake} element={<AssessmentRunnerPage />} />
+          <Route path={paths.studentResults} element={<StudentResultsPage />} />
           <Route path={paths.studentEvents} element={<EventsPage />} />
           <Route path={paths.studentFees} element={<StudentFeesPage />} />
           <Route path={paths.studentFines} element={<StudentFinesPage />} />
@@ -62,7 +73,10 @@ export const AppRoutes = () => (
       {/* Faculty Dashboard Layout */}
       <Route element={<ProtectedRoute allowedRoles={[ROLES.FACULTY]} />}>
         <Route element={<FacultyLayout />}>
-          <Route path={paths.facultyDashboard} element={<RoleDashboardPage />} />
+          <Route path={paths.facultyDashboard} element={<FacultyDashboardPage />} />
+          <Route path={paths.facultyAttendance} element={<FacultyAttendancePage />} />
+          <Route path={paths.facultyMarks} element={<FacultyMarksPage />} />
+          <Route path={paths.facultyAssessments} element={<FacultyAssessmentsPage />} />
           <Route path={paths.facultyTimetable} element={<TimetablePage />} />
           <Route path={paths.facultyStudents} element={<StudentsPage />} />
           <Route path={paths.facultyNotices} element={<NoticesPage />} />
