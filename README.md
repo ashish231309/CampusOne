@@ -1,218 +1,115 @@
-# CampusOne
+# CampusOne — Smart College Campus ERP
 
-**Smart College Campus ERP** — a unified campus management platform spanning web and Android for
-students, faculty, department authorities, and system administrators.
-
----
-
-## Architecture & Packages
-
-CampusOne is organized as a three-package monorepo:
-
-```
-CampusOne/
-├── backend/    Node.js + Express + Prisma + PostgreSQL REST API
-├── web/        React (Vite) + Tailwind CSS + React Router web application
-├── mobile/     React Native (Expo Dev Client) Android application
-├── LICENSE
-└── package.json
-```
-
-### Role Model
-
-| Role | Scope |
-| --- | --- |
-| `student` | Own records only |
-| `faculty` | Own timetable and students in assigned classes/subjects |
-| `authority` | Academic administration scoped by `department_scope` (specific department code/name or `ALL` for Principal/Registrar accounts) |
-| `admin` | System configuration, user/role management, master data, record overrides, and audit logs |
+**CampusOne** is a full-stack, role-scoped College Campus ERP platform unifying Web, Mobile, Biometric Hardware Integration, Geofenced QR Event Attendance, Real-Time Socket.io Notifications, and a Lightweight Reusable Anti-Cheat Assessment Engine.
 
 ---
 
-## Tech Stack
+## Architecture Overview
 
-- **Backend**: Node.js, Express 5, Prisma ORM, PostgreSQL, Zod validation, JWT (15-minute access token + 7-day rotating refresh token), bcrypt, Helmet, CORS, Express Rate Limit
-- **Web**: React 19, Vite 8, Tailwind CSS 4, React Router 7, Axios, Motion, GSAP, Lucide Icons
-- **Mobile**: React Native, Expo Dev Client (`expo-dev-client`), `expo-secure-store` (Android Keystore / iOS Keychain token storage)
-
----
-
-## Prerequisites
-
-- **Node.js** `>= 20.19.0` and **npm**
-- **PostgreSQL** 15 or newer (local installation or Docker)
-- **Android Studio / Expo Dev Client** (only required when running the `/mobile` app on an Android emulator or device)
+| Workspace | Stack | Purpose |
+| :--- | :--- | :--- |
+| `backend/` | Node.js (ESM), Express 5, Prisma 6, PostgreSQL, Socket.io, Zod, Helmet, JWT | REST API, RBAC + department scope enforcement, timetable conflict engine, biometric webhook, QR geofencing, anti-cheat proctoring, analytics & immutable audit logging |
+| `web/` | React 19, Vite 8, Tailwind CSS v4, React Router 7, Axios, Recharts, Socket.io-client | Dedicated dashboards for **Student**, **Faculty**, **Higher Authority (HOD/Registrar)**, and **System Admin** |
+| `mobile/` | React Native, Expo SDK 58, SecureStore | Student & Faculty mobile companion apps |
+| `biometric-bridge/` | Node.js hardware gateway | Streams classroom, lab, and library fingerprint scanner punches (ZKTeco / Mock mode) to `/api/attendance/biometric` via `X-Device-Api-Key` |
 
 ---
 
-## Running Locally
+## Core Capabilities
 
-### 1. Clone and install dependencies
+1. **Identity, RBAC & Department Scope Isolation**
+   - 4 strict roles: `student`, `faculty`, `authority` (with `department_scope` such as `CSE` or `ALL`), and `admin`.
+   - Short-lived JWT access tokens + rotating `httpOnly` cookie / SecureStore refresh tokens with replay detection.
+   - Instant session invalidation when a student is blocked via disciplinary action.
+2. **Academic Operations & Conflict-Free Timetable**
+   - Departments, Courses, Classes/Sections, Faculty, Students, and Master Timetable with server-side faculty & room overlap prevention.
+3. **Smart Biometric & Geofenced QR Attendance**
+   - Hardware gateway webhook (`POST /api/attendance/biometric`) matching classroom punches to live lectures and toggling `entry`/`exit` on lab/library scanners without skewing lecture attendance percentages.
+   - Rotating 45-second signed QR projector (`POST /api/events/:id/qr-token`) + Haversine geofencing validation (`POST /api/events/:id/checkin`) + single-use nonce anti-replay protection.
+4. **Faculty Desk & Reusable Anti-Cheat Assessment Engine**
+   - Biometric pre-filled lecture attendance roster with manual overrides.
+   - Single & CSV bulk marks publishing (`POST /api/marks/bulk`).
+   - Proctored assessments with per-student cryptographic seed shuffling, answer-key stripping, server-synced countdown timer, live fullscreen/visibility/blur/copy-paste/DevTools guards, Socket.io strike alerts, 3-strike automatic submission, MCQ auto-grading, and subjective review queue.
+5. **Higher Authority & System Admin Governance**
+   - Department-scoped Recharts analytics (attendance averages, `<75%` risk tracking, tuition collection rate, fines, exam forms, proctoring alerts).
+   - Exam form approval workflow, fine imposition/waiver, and audited student block/restrict/unblock controls.
+   - Admin Immutable Audit Log Explorer (`GET /api/admin/audit-logs`), System Health telemetry, and Audited Record Overrides (`POST /api/admin/overrides`) requiring mandatory justification and capturing before/after JSON snapshots.
 
+---
+
+## Quick Start (Local Development)
+
+### 1. Prerequisites
+- Node.js `>= 20.19.0`
+- PostgreSQL 15+
+
+### 2. Install & Configure
 ```bash
-git clone https://github.com/ashish231309/CampusOne.git
-cd CampusOne
 npm install
-```
-
-To install mobile dependencies separately:
-
-```bash
-cd mobile && npm install && cd ..
-```
-
-### 2. Configure environment variables
-
-Copy the example environment files. `.env` files are gitignored and must not be committed.
-
-```bash
 cp backend/.env.example backend/.env
-cp web/.env.example web/.env.local       # optional — defaults proxy /api to localhost:5000
-cp mobile/.env.example mobile/.env       # optional — defaults to http://10.0.2.2:5000/api
+# Edit backend/.env with your DATABASE_URL and JWT secrets
 ```
 
-#### `backend/.env`
-
-| Variable | Description | Default |
-| --- | --- | --- |
-| `NODE_ENV` | Runtime mode (`development` / `production` / `test`) | `development` |
-| `HOST` | Bind address | `0.0.0.0` |
-| `PORT` | API server port | `5000` |
-| `API_PREFIX` | Base path for all API endpoints | `/api` |
-| `DATABASE_URL` | PostgreSQL connection URL | `postgresql://postgres:postgres@localhost:5432/campusone?schema=public` |
-| `JWT_ACCESS_SECRET` | Access token signing secret (required in production) | development fallback |
-| `JWT_REFRESH_SECRET` | Refresh token signing secret — must differ from access secret | development fallback |
-| `JWT_ACCESS_EXPIRES_IN` | Access token lifetime | `15m` |
-| `JWT_REFRESH_EXPIRES_IN` | Refresh token lifetime | `7d` |
-| `REFRESH_COOKIE_NAME` | Name of the web `httpOnly` refresh cookie | `campusone_refresh_token` |
-| `COOKIE_SAME_SITE` | Refresh cookie SameSite attribute | `lax` |
-| `BCRYPT_SALT_ROUNDS` | Password hashing cost factor | `10` |
-| `CLIENT_ORIGIN` | Comma-separated allowed browser origins | `http://localhost:5173` |
-| `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX` | Global API rate limit | `900000` / `500` |
-| `AUTH_RATE_LIMIT_WINDOW_MS` / `AUTH_RATE_LIMIT_MAX` | Auth endpoint rate limit | `900000` / `30` |
-
-Generate strong production secrets with:
-
-```bash
-openssl rand -hex 32
-```
-
-#### `web/.env.local`
-
-| Variable | Description | Default |
-| --- | --- | --- |
-| `VITE_API_BASE_URL` | API base path called by the browser | `/api` |
-| `VITE_API_PROXY_TARGET` | Backend URL proxied by Vite in development | `http://localhost:5000` |
-| `VITE_API_TIMEOUT_MS` | Request timeout in milliseconds | `15000` |
-
-#### `mobile/.env`
-
-| Variable | Description | Default |
-| --- | --- | --- |
-| `EXPO_PUBLIC_API_BASE_URL` | Backend API base URL reachable from emulator/device | `http://10.0.2.2:5000/api` |
-
-### 3. Start PostgreSQL & run Prisma setup
-
-Start a local PostgreSQL instance (or via Docker):
-
-```bash
-docker run --name campusone-postgres \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_DB=campusone \
-  -p 5432:5432 -d postgres:16
-```
-
-Generate the Prisma client, apply migrations, and seed local development accounts:
-
+### 3. Apply Schema & Seed Demo Dataset
 ```bash
 npm run prisma:generate
 npm run prisma:migrate
 npm run prisma:seed
 ```
 
-Seeded local accounts (default password: `CampusOne@123`, configurable via `SEED_DEFAULT_PASSWORD`), plus sample CSE/ECE departments, courses, and weekly timetable slots:
-
-| Role | Email | `department_scope` |
-| --- | --- | --- |
-| `admin` | `admin@campusone.edu` | `null` |
-| `authority` (Registrar) | `registrar@campusone.edu` | `ALL` |
-| `authority` (HOD CSE) | `hod.cse@campusone.edu` | `CSE` |
-| `faculty` (CSE) | `faculty@campusone.edu` | `null` |
-| `faculty` (ECE) | `faculty.ece@campusone.edu` | `null` |
-| `student` (CSE Sec A) | `student@campusone.edu` | `null` |
-
-### 4. Run the application
-
-Start the backend API and web app together:
-
+### 4. Launch Backend + Web Together
 ```bash
 npm run dev
 ```
+- **API Server**: `http://localhost:5000/api` (Health check: `GET /api/health`)
+- **Web App**: `http://localhost:5173` (proxies `/api` and `/socket.io` automatically)
 
-- Web app: `http://localhost:5173`
-- Backend API: `http://localhost:5000/api`
-
-To run the Android app with Expo Dev Client (not managed Expo Go):
-
+### 5. Optional — Run Biometric Hardware Bridge (Mock Mode)
 ```bash
-cd mobile
-npx expo run:android     # builds & installs the native Dev Client on emulator/device
-npm run start            # starts Metro with --dev-client
+SEED_DEVICE_API_KEY=campusone-demo-device-key-2026 node biometric-bridge/index.js --mock --once
 ```
 
 ---
 
-## Web Role Dashboards
+## Seeded Demo Accounts
 
-After signing in at `/login`, users are routed automatically to their role-specific workspace:
+All seeded accounts share the default development password: **`CampusOne@123`**
 
-| Role | Dashboard Route | Timetable Route | Access |
-| --- | --- | --- | --- |
-| `student` | `/student` | `/student/timetable` | Read-only weekly schedule for own department & section |
-| `faculty` | `/faculty` | `/faculty/timetable` | Read-only weekly teaching schedule for assigned lectures |
-| `authority` | `/authority` | `/authority/timetable` | Create, edit & delete slots within `department_scope` (or `ALL`) |
-| `admin` | `/admin` | `/admin/timetable` | Full campus-wide master timetable CRUD |
-
----
-
-## API Endpoints
-
-All responses use `{ success: true, data, meta? }` on success and `{ success: false, error: { code, message, details? } }` on error. All write operations record entries in `AuditLog`.
-
-### Health & Authentication
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/health` | Public | API and PostgreSQL connectivity status |
-| `POST` | `/api/auth/login` | Public | Sign in with email & password (sets `httpOnly` cookie for web; returns `refreshToken` when `X-Client-Type: mobile` is set) |
-| `POST` | `/api/auth/refresh` | Refresh token | Rotates refresh token and issues a new access token (revokes token family on replay) |
-| `POST` | `/api/auth/logout` | Optional | Revokes active refresh token family and clears refresh cookie |
-| `GET` | `/api/auth/me` | Bearer JWT | Returns current user identity, role, `department_scope`, and linked profile |
-
-### Core Academic CRUD & Timetable
-
-| Resource | Endpoints | Read Access | Write Access |
-| --- | --- | --- | --- |
-| Departments | `GET/POST /api/departments`, `GET/PATCH/DELETE /api/departments/:id` | All authenticated roles | `admin` only |
-| Courses | `GET/POST /api/courses`, `GET/PATCH/DELETE /api/courses/:id` | All roles (`authority` filtered by `department_scope`) | `admin` only |
-| Faculty | `GET/POST /api/faculty`, `GET/PATCH/DELETE /api/faculty/:id` | All roles (`authority` filtered by `department_scope`) | `admin` only |
-| Students | `GET/POST /api/students`, `GET/PATCH/DELETE /api/students/:id` | `admin` (all), `authority` (own `department_scope`), `faculty` (assigned timetable classes only), `student` (own record only) | `admin` (all), `authority` (own `department_scope`) |
-| Timetable | `GET/POST /api/timetable`, `GET/PATCH/DELETE /api/timetable/:id` | `admin` (all), `authority` (`department_scope`), `faculty` (own teaching slots), `student` (own department & section) | `admin` (all), `authority` (`department_scope`). Rejects overlapping faculty or room bookings with `409 CONFLICT`. |
+| Role | Email | Scope / Profile |
+| :--- | :--- | :--- |
+| System Admin | `admin@campusone.edu` | Full campus administration |
+| Registrar (Authority) | `registrar@campusone.edu` | `department_scope: ALL` |
+| HOD CSE (Authority) | `hod.cse@campusone.edu` | `department_scope: CSE` |
+| Faculty (CSE) | `faculty@campusone.edu` | Dr. Arvind Tiwari — CSE |
+| Faculty (ECE) | `faculty.ece@campusone.edu` | Dr. Sunita Rao — ECE |
+| Student (CSE Sec A) | `student@campusone.edu` | Ananya Sharma (`CO-2026-CSE-001`) |
+| Student (CSE Sec A) | `rohan.verma@campusone.edu` | Rohan Verma (`CO-2026-CSE-002`) |
+| Student (CSE Sec B) | `meera.joshi@campusone.edu` | Meera Joshi (`CO-2026-CSE-003`) |
+| Student (ECE Sec A) | `kabir.singh@campusone.edu` | Kabir Singh (`CO-2026-ECE-001`) |
 
 ---
 
-## Verification & Quality Checks
+## Testing & Verification
 
 ```bash
-npm run prisma:validate   # validates Prisma schema syntax and relations
-npm run verify            # runs auth, RBAC, core CRUD, timetable conflict & audit-log verification suites
-npm run lint              # runs ESLint across backend and web
-npm run build:web         # verifies production web bundle
+# 1. Jest unit & domain-logic test suite (Auth/RBAC, Timetable conflicts, Attendance aggregation, Anti-Cheat grader, Haversine geofencing)
+npm test
+
+# 2. Stage 1 & Stage 2 automated integration verification
+npm run verify
+
+# 3. Live Stage 6 security & penetration test suite (requires running API + PostgreSQL)
+npm run verify:security
+
+# 4. Code quality & Web production bundle check
+npm run lint
+npm run build:web
 ```
 
 ---
 
-## License
+## Deployment Blueprints
 
-MIT — see [LICENSE](./LICENSE).
+- **Backend + PostgreSQL (Render):** Ready via root [`render.yaml`](./render.yaml). Set `ALLOWED_ORIGINS` to your deployed Web URL.
+- **Web Dashboard (Vercel):** Ready via [`web/vercel.json`](./web/vercel.json) with SPA fallback rewrites and security headers. Set `VITE_API_BASE_URL` to your Render API URL.
+- **Mobile App (Expo EAS):** Ready via [`mobile/eas.json`](./mobile/eas.json). Run `npx eas build --platform android --profile preview` inside `mobile/`.
