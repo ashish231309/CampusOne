@@ -334,7 +334,7 @@ export default function LandingPage() {
       <footer className="border-t border-line/70 bg-surface">
         <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-3 px-gutter py-6 text-meta text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-gutter-lg">
           <Logo size="sm" />
-          <p>© {appConfig.year} Ashish Kumar · MIT licensed</p>
+          <p>© {appConfig.year} CampusOne · MIT licensed</p>
         </div>
       </footer>
     </div>

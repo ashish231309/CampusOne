@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { USER_STATUS } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
-import { verifyPassword } from '../utils/password.js';
+import { hashPassword, verifyPassword } from '../utils/password.js';
 import {
   hashToken,
   signAccessToken,
@@ -256,10 +256,55 @@ export const createAuthService = ({ db = prisma, audit = safeWriteAuditLog } = {
     }
   };
 
+  /**
+   * Allows any authenticated user to change ONLY their own password after
+   * verifying their current password. Revokes existing refresh tokens so
+   * stale sessions cannot continue using old credentials.
+   */
+  const changePassword = async ({ userId, currentPassword, newPassword, ipAddress = null }) => {
+    const user = await db.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw ApiError.notFound('Account not found.');
+    }
+
+    const valid = await verifyPassword(currentPassword, user.password_hash);
+    if (!valid) {
+      throw ApiError.badRequest('Current password is incorrect.', {
+        currentPassword: 'Current password is incorrect.',
+      });
+    }
+
+    const nextHash = await hashPassword(newPassword);
+
+    await db.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { password_hash: nextHash },
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { user_id: userId, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+
+      await audit({
+        tx,
+        actorUserId: userId,
+        action: 'AUTH_PASSWORD_CHANGED',
+        targetType: 'User',
+        targetId: userId,
+        details: { selfService: true, ipAddress },
+      });
+    });
+
+    return { message: 'Password updated successfully.' };
+  };
+
   return {
     login,
     refreshSession,
     logout,
+    changePassword,
   };
 };
 

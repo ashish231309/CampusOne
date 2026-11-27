@@ -28,6 +28,7 @@ export const listTimetableSchema = {
       room: z.string().trim().max(50).optional(),
       section: z.string().trim().max(20).optional(),
       department: z.string().trim().max(100).optional(),
+      class_id: z.string().trim().min(1).optional(),
     })
     .strict(),
 };
@@ -47,6 +48,7 @@ export const createTimetableSchema = {
         .string({ required_error: 'Faculty member is required.' })
         .trim()
         .min(1, 'Faculty member is required.'),
+      class_id: z.string().trim().min(1).optional().nullable(),
       room: z
         .string({ required_error: 'Room number is required.' })
         .trim()
@@ -82,6 +84,7 @@ export const updateTimetableSchema = {
     .object({
       course_id: z.string().trim().min(1).optional(),
       faculty_id: z.string().trim().min(1).optional(),
+      class_id: z.string().trim().min(1).optional().nullable(),
       room: z.string().trim().min(1).max(50).optional(),
       day: daySchema.optional(),
       start_time: timeSchema('Start time').optional(),

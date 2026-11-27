@@ -102,6 +102,9 @@ export const createStudentService = ({ db = prisma, audit = writeAuditLog } = {}
     if (query.section) {
       filters.push({ section: { equals: query.section, mode: 'insensitive' } });
     }
+    if (query.class_id) {
+      filters.push({ class_id: query.class_id });
+    }
     if (query.year !== undefined) {
       filters.push({ year: query.year });
     }
@@ -215,6 +218,7 @@ export const createStudentService = ({ db = prisma, audit = writeAuditLog } = {}
           course: payload.course,
           section: payload.section,
           department: payload.department,
+          class_id: payload.class_id ?? null,
           contact_info: payload.contact_info ?? undefined,
           fingerprint_template_ref: payload.fingerprint_template_ref ?? null,
         },
@@ -307,7 +311,60 @@ export const createStudentService = ({ db = prisma, audit = writeAuditLog } = {}
       return { id: existing.id };
     });
 
-  return { list, getById, create, update, remove };
+  const getSelfProfile = async (actor) => {
+    const student = await db.student.findUnique({
+      where: { user_id: actor.id },
+      include: {
+        ...STUDENT_INCLUDE,
+        class_section: { include: { department: true } },
+      },
+    });
+    if (!student) throw ApiError.notFound('Student profile not found.');
+    return student;
+  };
+
+  const updateSelfProfile = async (payload, actor) =>
+    db.$transaction(async (tx) => {
+      const existing = await tx.student.findUnique({ where: { user_id: actor.id } });
+      if (!existing) throw ApiError.notFound('Student profile not found.');
+
+      if (payload.name !== undefined) {
+        await tx.user.update({
+          where: { id: actor.id },
+          data: { name: payload.name },
+        });
+      }
+
+      const mergedContact =
+        payload.contact_info !== undefined
+          ? { ...(existing.contact_info ?? {}), ...(payload.contact_info ?? {}) }
+          : existing.contact_info;
+
+      const updated = await tx.student.update({
+        where: { id: existing.id },
+        data: {
+          ...(payload.name !== undefined ? { name: payload.name } : {}),
+          ...(payload.contact_info !== undefined ? { contact_info: mergedContact } : {}),
+        },
+        include: {
+          ...STUDENT_INCLUDE,
+          class_section: { include: { department: true } },
+        },
+      });
+
+      await audit({
+        actorUserId: actor.id,
+        action: 'STUDENT_PROFILE_SELF_UPDATE',
+        targetType: 'Student',
+        targetId: updated.id,
+        details: { updatedFields: Object.keys(payload) },
+        tx,
+      });
+
+      return updated;
+    });
+
+  return { list, getById, getSelfProfile, updateSelfProfile, create, update, remove };
 };
 
 export const studentService = createStudentService();

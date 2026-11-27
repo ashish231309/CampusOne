@@ -5,7 +5,11 @@ import { env } from './env.js';
 const globalForPrisma = globalThis;
 
 const createPrismaClient = () => {
-  const adapter = new PrismaPg({ connectionString: env.database.url });
+  const poolMax = Number(process.env.PG_POOL_MAX);
+  const adapter = new PrismaPg({
+    connectionString: env.database.url,
+    ...(Number.isFinite(poolMax) && poolMax > 0 ? { max: poolMax } : {}),
+  });
   return new PrismaClient({
     adapter,
     log: env.isDevelopment ? ['warn', 'error'] : ['error'],

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, CalendarPlus, LayoutGrid, List, RefreshCw, RotateCcw } from 'lucide-react';
 
 import { PageHeader } from '../components/layout/PageHeader.jsx';
@@ -31,12 +32,14 @@ export default function TimetablePage() {
   useDocumentTitle();
   const { user, role, departmentScope, dashboardPath } = useAuth();
   const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const canManage = role === ROLES.AUTHORITY || role === ROLES.ADMIN;
 
   const [slots, setSlots] = useState([]);
   const [courses, setCourses] = useState([]);
   const [faculty, setFaculty] = useState([]);
+  const [classes, setClasses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -44,6 +47,7 @@ export default function TimetablePage() {
   const [viewMode, setViewMode] = useState('grid');
   const [dayFilter, setDayFilter] = useState('');
   const [sectionFilter, setSectionFilter] = useState('');
+  const [classFilter, setClassFilter] = useState(() => searchParams.get('class_id') ?? '');
   const [searchTerm, setSearchTerm] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -58,14 +62,18 @@ export default function TimetablePage() {
         requests.push(
           academicService.listCourses({}, { signal }),
           academicService.listFaculty({}, { signal }),
+          academicService.listClasses({}, { signal }),
         );
       }
 
-      const [fetchedSlots, fetchedCourses, fetchedFaculty] = await Promise.all(requests);
+      const [fetchedSlots, fetchedCourses, fetchedFaculty, fetchedClasses] = await Promise.all(
+        requests,
+      );
       return {
         slots: fetchedSlots ?? [],
         courses: canManage ? (fetchedCourses ?? []) : null,
         faculty: canManage ? (fetchedFaculty ?? []) : null,
+        classes: canManage ? (fetchedClasses ?? []) : null,
       };
     },
     [canManage],
@@ -79,6 +87,7 @@ export default function TimetablePage() {
         setSlots(result.slots);
         if (result.courses !== null) setCourses(result.courses);
         if (result.faculty !== null) setFaculty(result.faculty);
+        if (result.classes !== null) setClasses(result.classes);
         setLoadError(null);
       })
       .catch((error) => {
@@ -109,6 +118,7 @@ export default function TimetablePage() {
         setSlots(result.slots);
         if (result.courses !== null) setCourses(result.courses);
         if (result.faculty !== null) setFaculty(result.faculty);
+        if (result.classes !== null) setClasses(result.classes);
       } catch (error) {
         if (!error?.isCancelled) {
           setLoadError(describeLoadError(error));
@@ -131,12 +141,14 @@ export default function TimetablePage() {
     return slots.filter((slot) => {
       if (dayFilter && slot.day !== dayFilter) return false;
       if (sectionFilter && slot.section !== sectionFilter) return false;
+      if (classFilter && slot.class_id !== classFilter) return false;
       if (!query) return true;
 
       const haystack = [
         slot.course?.code,
         slot.course?.name,
         slot.course?.department?.code,
+        slot.class_section?.name,
         slot.faculty?.user?.name,
         slot.room,
         slot.section,
@@ -148,14 +160,16 @@ export default function TimetablePage() {
 
       return haystack.includes(query);
     });
-  }, [slots, dayFilter, sectionFilter, searchTerm]);
+  }, [slots, dayFilter, sectionFilter, classFilter, searchTerm]);
 
-  const hasActiveFilters = Boolean(dayFilter || sectionFilter || searchTerm.trim());
+  const hasActiveFilters = Boolean(dayFilter || sectionFilter || classFilter || searchTerm.trim());
 
   const resetFilters = () => {
     setDayFilter('');
     setSectionFilter('');
+    setClassFilter('');
     setSearchTerm('');
+    if (searchParams.has('class_id')) setSearchParams({});
   };
 
   const handleOpenCreate = () => {
@@ -256,7 +270,7 @@ export default function TimetablePage() {
 
       <Card className="mb-6 p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="grid flex-1 gap-3 sm:grid-cols-3">
+          <div className={`grid flex-1 gap-3 ${canManage && classes.length > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
             <SearchInput
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
@@ -264,6 +278,22 @@ export default function TimetablePage() {
               placeholder="Search course, room or faculty…"
               aria-label="Search timetable"
             />
+
+            {canManage && classes.length > 0 ? (
+              <Select
+                aria-label="Filter by class"
+                value={classFilter}
+                isActive={Boolean(classFilter)}
+                onChange={(event) => setClassFilter(event.target.value)}
+              >
+                <option value="">All classes</option>
+                {classes.map((cls) => (
+                  <option key={cls.id} value={cls.id}>
+                    {cls.name}
+                  </option>
+                ))}
+              </Select>
+            ) : null}
 
             <Select
               aria-label="Filter by day"
@@ -377,6 +407,8 @@ export default function TimetablePage() {
             slot={editingSlot}
             courses={courses}
             faculty={faculty}
+            classes={classes}
+            defaultClassId={classFilter}
             onSave={handleSaveSlot}
           />
 

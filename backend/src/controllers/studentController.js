@@ -7,6 +7,16 @@ export const createStudentController = (service = studentService) => ({
     return sendSuccess(res, { students: items }, { meta });
   },
 
+  getSelf: async (req, res) => {
+    const student = await service.getSelfProfile(req.user);
+    return sendSuccess(res, { student });
+  },
+
+  updateSelf: async (req, res) => {
+    const student = await service.updateSelfProfile(req.body, req.user);
+    return sendSuccess(res, { student });
+  },
+
   getById: async (req, res) => {
     const student = await service.getById(req.validated.params.id, req.user);
     return sendSuccess(res, { student });

@@ -5,17 +5,48 @@ export const paths = {
   login: '/login',
   dashboard: '/dashboard',
 
+  // Student
   studentDashboard: '/student',
   studentTimetable: '/student/timetable',
+  studentAttendance: '/student/attendance',
+  studentFees: '/student/fees',
+  studentFines: '/student/fines',
+  studentNotices: '/student/notices',
+  studentAssessments: '/student/assessments',
+  studentAssessmentTake: '/student/assessments/:id/take',
+  studentResults: '/student/results',
+  studentProfile: '/student/profile',
 
+  // Faculty
   facultyDashboard: '/faculty',
   facultyTimetable: '/faculty/timetable',
+  facultyStudents: '/faculty/students',
+  facultyAttendance: '/faculty/attendance',
+  facultyMarks: '/faculty/marks',
+  facultyAssessments: '/faculty/assessments',
+  facultyNotices: '/faculty/notices',
 
+  // Higher Authority (HOD / Registrar / Dean)
   authorityDashboard: '/authority',
+  authorityStudents: '/authority/students',
+  authorityClasses: '/authority/classes',
   authorityTimetable: '/authority/timetable',
+  authorityFeesFines: '/authority/fees-fines',
+  authorityNotices: '/authority/notices',
+  authorityEvents: '/authority/events',
+  authorityEventQr: '/authority/events/:id/qr',
 
+  // System Admin
   adminDashboard: '/admin',
+  adminUsers: '/admin/users',
+  adminStudents: '/admin/students',
+  adminAcademics: '/admin/academics',
   adminTimetable: '/admin/timetable',
+  adminDevices: '/admin/devices',
+  adminEvents: '/admin/events',
+  adminEventQr: '/admin/events/:id/qr',
+  adminOverrides: '/admin/overrides',
+  adminAuditLogs: '/admin/audit-logs',
 };
 
 export const getDashboardPathForRole = (role) => {

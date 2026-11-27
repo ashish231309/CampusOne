@@ -59,9 +59,29 @@ enum FeeStatus {
   overdue
 }
 
+enum FineStatus {
+  unpaid
+  paid
+  waived
+}
+
+enum NoticeType {
+  notice
+  reschedule
+  event
+  alert
+}
+
+enum ExamFormStatus {
+  pending
+  approved
+  rejected
+}
+
 enum DisciplinaryActionType {
   block
   restrict
+  unblock
 }
 
 // -----------------------------------------------------------------------------
@@ -86,6 +106,7 @@ model User {
   graded_results      Result[]          @relation("ResultGrader")
   imposed_fines       Fine[]            @relation("FineImposer")
   posted_notices      Notice[]          @relation("NoticePoster")
+  notice_reads        NoticeRead[]
   disciplinary_issued DisciplinaryLog[] @relation("DisciplinaryAuthority")
   audit_logs          AuditLog[]        @relation("AuditActor")
 
@@ -119,6 +140,37 @@ model RefreshToken {
 // Core Academic Entities
 // -----------------------------------------------------------------------------
 
+model Department {
+  id   String @id @default(cuid())
+  name String @unique
+  code String @unique
+
+  courses       Course[]
+  class_groups  ClassSection[]
+
+  @@map("departments")
+}
+
+model ClassSection {
+  id            String   @id @default(cuid())
+  name          String
+  department_id String
+  program       String
+  year          Int
+  section       String
+  room          String?
+  academic_year String   @default("2026-27")
+  created_at    DateTime @default(now())
+
+  department      Department  @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  students        Student[]
+  timetable_slots Timetable[]
+
+  @@unique([department_id, program, year, section])
+  @@index([department_id])
+  @@map("classes")
+}
+
 model Student {
   id                       String  @id @default(cuid())
   user_id                  String  @unique
@@ -128,19 +180,23 @@ model Student {
   course                   String
   section                  String
   department               String
+  class_id                 String?
   contact_info             Json?
   fingerprint_template_ref String? @unique
 
   user                User                @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  class_section       ClassSection?       @relation(fields: [class_id], references: [id], onDelete: SetNull)
   attendance_records  Attendance[]
   results             Result[]
   fees                Fee[]
   fines               Fine[]
+  exam_forms          ExamForm[]
   disciplinary_logs   DisciplinaryLog[]
   assessment_attempts AssessmentAttempt[]
 
   @@index([department, year])
   @@index([course, section])
+  @@index([class_id])
   @@map("students")
 }
 
@@ -156,16 +212,6 @@ model Faculty {
 
   @@index([department])
   @@map("faculty")
-}
-
-model Department {
-  id   String @id @default(cuid())
-  name String @unique
-  code String @unique
-
-  courses Course[]
-
-  @@map("departments")
 }
 
 model Course {
@@ -186,21 +232,25 @@ model Course {
 }
 
 model Timetable {
-  id         String @id @default(cuid())
+  id         String  @id @default(cuid())
   course_id  String
   faculty_id String
+  class_id   String?
   room       String
   day        String
   start_time String
   end_time   String
   section    String
 
-  course  Course  @relation(fields: [course_id], references: [id], onDelete: Cascade)
-  faculty Faculty @relation(fields: [faculty_id], references: [id], onDelete: Restrict)
+  course             Course        @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  faculty            Faculty       @relation(fields: [faculty_id], references: [id], onDelete: Restrict)
+  class_section      ClassSection? @relation(fields: [class_id], references: [id], onDelete: SetNull)
+  attendance_records Attendance[]
 
   @@index([faculty_id, day])
   @@index([room, day])
   @@index([course_id, section])
+  @@index([class_id])
   @@map("timetables")
 }
 
@@ -234,38 +284,60 @@ model Event {
   geofence_radius_m Int
   created_by        String
 
-  creator            User         @relation("EventCreator", fields: [created_by], references: [id], onDelete: Restrict)
+  creator            User           @relation("EventCreator", fields: [created_by], references: [id], onDelete: Restrict)
   attendance_records Attendance[]
+  qr_tokens          QrTokenNonce[]
 
   @@index([start_time, end_time])
   @@index([created_by])
   @@map("events")
 }
 
-model Attendance {
-  id         String           @id @default(cuid())
-  student_id String
-  course_id  String?
-  source     AttendanceSource
-  status     AttendanceStatus @default(present)
-  timestamp  DateTime         @default(now())
-  device_id  String?
-  event_id   String?
+model QrTokenNonce {
+  id         String   @id @default(cuid())
+  event_id   String
+  nonce      String   @unique
+  issued_by  String
+  expires_at DateTime
+  used_at    DateTime?
+  created_at DateTime @default(now())
 
-  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
-  course  Course? @relation(fields: [course_id], references: [id], onDelete: SetNull)
-  device  Device? @relation(fields: [device_id], references: [id], onDelete: SetNull)
-  event   Event?  @relation(fields: [event_id], references: [id], onDelete: SetNull)
+  event Event @relation(fields: [event_id], references: [id], onDelete: Cascade)
+
+  @@index([event_id])
+  @@index([expires_at])
+  @@map("qr_token_nonces")
+}
+
+model Attendance {
+  id           String           @id @default(cuid())
+  student_id   String
+  course_id    String?
+  timetable_id String?
+  source       AttendanceSource
+  status       AttendanceStatus @default(present)
+  timestamp    DateTime         @default(now())
+  device_id    String?
+  event_id     String?
+  marked_by    String?
+
+  student   Student    @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  course    Course?    @relation(fields: [course_id], references: [id], onDelete: SetNull)
+  timetable Timetable? @relation(fields: [timetable_id], references: [id], onDelete: SetNull)
+  device    Device?    @relation(fields: [device_id], references: [id], onDelete: SetNull)
+  event     Event?     @relation(fields: [event_id], references: [id], onDelete: SetNull)
 
   @@index([student_id, timestamp])
   @@index([course_id, timestamp])
+  @@index([timetable_id, timestamp])
   @@index([device_id])
   @@index([event_id])
+  @@index([student_id, event_id])
   @@map("attendance")
 }
 
 // -----------------------------------------------------------------------------
-// Exams, Results, Fees, Fines & Notices
+// Exams, Results, Fees, Fines, Exam Forms & Notices
 // -----------------------------------------------------------------------------
 
 model Exam {
@@ -302,12 +374,14 @@ model Result {
 }
 
 model Fee {
-  id           String    @id @default(cuid())
+  id           String       @id @default(cuid())
   student_id   String
-  total_amount Decimal   @db.Decimal(10, 2)
-  paid_amount  Decimal   @default(0) @db.Decimal(10, 2)
+  label        String       @default("Semester Tuition Fee")
+  total_amount Decimal      @db.Decimal(10, 2)
+  paid_amount  Decimal      @default(0) @db.Decimal(10, 2)
   due_date     DateTime
-  status       FeeStatus @default(pending)
+  status       FeeStatus    @default(pending)
+  payments     FeePayment[]
 
   student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
 
@@ -316,13 +390,29 @@ model Fee {
   @@map("fees")
 }
 
+model FeePayment {
+  id           String   @id @default(cuid())
+  fee_id       String
+  amount       Decimal  @db.Decimal(10, 2)
+  method       String   @default("online")
+  reference_no String?
+  paid_at      DateTime @default(now())
+  recorded_by  String?
+
+  fee Fee @relation(fields: [fee_id], references: [id], onDelete: Cascade)
+
+  @@index([fee_id])
+  @@map("fee_payments")
+}
+
 model Fine {
-  id         String   @id @default(cuid())
+  id         String     @id @default(cuid())
   student_id String
-  amount     Decimal  @db.Decimal(10, 2)
+  amount     Decimal    @db.Decimal(10, 2)
   reason     String
+  status     FineStatus @default(unpaid)
   imposed_by String
-  created_at DateTime @default(now())
+  created_at DateTime   @default(now())
 
   student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
   imposer User    @relation("FineImposer", fields: [imposed_by], references: [id], onDelete: Restrict)
@@ -332,20 +422,55 @@ model Fine {
   @@map("fines")
 }
 
+model ExamForm {
+  id            String         @id @default(cuid())
+  student_id    String
+  semester      Int
+  academic_year String         @default("2026-27")
+  status        ExamFormStatus @default(pending)
+  remarks       String?
+  submitted_at  DateTime       @default(now())
+  reviewed_by   String?
+  reviewed_at   DateTime?
+
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@unique([student_id, semester, academic_year])
+  @@index([status])
+  @@map("exam_forms")
+}
+
 model Notice {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   title          String
   content        String
+  type           NoticeType   @default(notice)
   target_scope   String
   posted_by      String
   attachment_url String?
-  created_at     DateTime @default(now())
+  created_at     DateTime     @default(now())
 
-  poster User @relation("NoticePoster", fields: [posted_by], references: [id], onDelete: Restrict)
+  poster User         @relation("NoticePoster", fields: [posted_by], references: [id], onDelete: Restrict)
+  reads  NoticeRead[]
 
   @@index([target_scope])
+  @@index([type])
   @@index([created_at])
   @@map("notices")
+}
+
+model NoticeRead {
+  id        String   @id @default(cuid())
+  notice_id String
+  user_id   String
+  read_at   DateTime @default(now())
+
+  notice Notice @relation(fields: [notice_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([notice_id, user_id])
+  @@index([user_id])
+  @@map("notice_reads")
 }
 
 model DisciplinaryLog {
@@ -374,8 +499,10 @@ model Assessment {
   faculty_id         String
   title              String
   duration_min       Int
+  strike_limit       Int      @default(3)
   question_bank_json Json
   randomize          Boolean  @default(true)
+  is_published       Boolean  @default(true)
   created_at         DateTime @default(now())
 
   course   Course              @relation(fields: [course_id], references: [id], onDelete: Cascade)
@@ -394,10 +521,15 @@ model AssessmentAttempt {
   seed                String
   answers_json        Json?
   score               Float?
+  subjective_score    Float?
+  strikes             Int       @default(0)
+  status              String    @default("in_progress")
   flagged_events_json Json      @default("[]")
   auto_submitted      Boolean   @default(false)
   started_at          DateTime  @default(now())
+  expires_at          DateTime?
   submitted_at        DateTime?
+  graded_by           String?
 
   assessment Assessment @relation(fields: [assessment_id], references: [id], onDelete: Cascade)
   student    Student    @relation(fields: [student_id], references: [id], onDelete: Cascade)

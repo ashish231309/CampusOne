@@ -1,13 +1,8 @@
-import { CalendarDays, LayoutDashboard } from 'lucide-react';
+import { CalendarDays, Layers, LayoutDashboard, Shield, Users } from 'lucide-react';
 
 import { ROLES } from '../constants/roles.js';
 import { paths } from '../routes/paths.js';
 
-/**
- * Role-specific sidebar navigation groups.
- * Stage 2 exposes each role's Overview and the end-to-end Timetable screen.
- * Additional modules will attach cleanly into these groups in later stages.
- */
 export const roleNavigation = {
   [ROLES.STUDENT]: [
     {
@@ -30,6 +25,7 @@ export const roleNavigation = {
           icon: CalendarDays,
           match: 'exact',
         },
+        { to: paths.facultyStudents, label: 'Assigned students', icon: Users, match: 'exact' },
       ],
     },
   ],
@@ -39,6 +35,8 @@ export const roleNavigation = {
       label: 'Academic Administration',
       items: [
         { to: paths.authorityDashboard, label: 'Overview', icon: LayoutDashboard, match: 'exact' },
+        { to: paths.authorityStudents, label: 'Students', icon: Users, match: 'exact' },
+        { to: paths.authorityClasses, label: 'Classes & branches', icon: Layers, match: 'exact' },
         {
           to: paths.authorityTimetable,
           label: 'Timetable manager',
@@ -54,6 +52,9 @@ export const roleNavigation = {
       label: 'System Administration',
       items: [
         { to: paths.adminDashboard, label: 'Overview', icon: LayoutDashboard, match: 'exact' },
+        { to: paths.adminUsers, label: 'Users & passwords', icon: Shield, match: 'exact' },
+        { to: paths.adminStudents, label: 'Students', icon: Users, match: 'exact' },
+        { to: paths.adminAcademics, label: 'Classes & academics', icon: Layers, match: 'exact' },
         {
           to: paths.adminTimetable,
           label: 'Master timetable',

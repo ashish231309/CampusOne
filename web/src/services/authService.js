@@ -6,4 +6,5 @@ export const authService = {
   logout: () => api.post('/auth/logout', {}),
   me: (options) => api.get('/auth/me', options),
   health: (options) => api.get('/health', options),
+  changePassword: (payload) => api.post('/auth/change-password', payload),
 };

@@ -17,6 +17,9 @@ const LandingPage = lazy(() => import('../pages/LandingPage.jsx'));
 const LoginPage = lazy(() => import('../pages/LoginPage.jsx'));
 const RoleDashboardPage = lazy(() => import('../pages/RoleDashboardPage.jsx'));
 const TimetablePage = lazy(() => import('../pages/TimetablePage.jsx'));
+const StudentsPage = lazy(() => import('../pages/StudentsPage.jsx'));
+const ClassesAcademicsPage = lazy(() => import('../pages/ClassesAcademicsPage.jsx'));
+const AdminUsersPage = lazy(() => import('../pages/AdminUsersPage.jsx'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage.jsx'));
 
 export const AppRoutes = () => (
@@ -28,7 +31,6 @@ export const AppRoutes = () => (
         <Route path={paths.login} element={<LoginPage />} />
       </Route>
 
-      {/* Generic entry points route directly to the signed-in user's role dashboard */}
       <Route path={paths.dashboard} element={<RoleHomeRedirect />} />
       <Route path="/session" element={<RoleHomeRedirect />} />
 
@@ -45,21 +47,27 @@ export const AppRoutes = () => (
         <Route element={<FacultyLayout />}>
           <Route path={paths.facultyDashboard} element={<RoleDashboardPage />} />
           <Route path={paths.facultyTimetable} element={<TimetablePage />} />
+          <Route path={paths.facultyStudents} element={<StudentsPage />} />
         </Route>
       </Route>
 
-      {/* Higher Authority Dashboard Layout (department-scoped or ALL) */}
+      {/* Higher Authority Dashboard Layout (HOD / Registrar / Dean) */}
       <Route element={<ProtectedRoute allowedRoles={[ROLES.AUTHORITY]} />}>
         <Route element={<AuthorityLayout />}>
           <Route path={paths.authorityDashboard} element={<RoleDashboardPage />} />
+          <Route path={paths.authorityStudents} element={<StudentsPage />} />
+          <Route path={paths.authorityClasses} element={<ClassesAcademicsPage />} />
           <Route path={paths.authorityTimetable} element={<TimetablePage />} />
         </Route>
       </Route>
 
-      {/* Admin Dashboard Layout */}
+      {/* System Administrator Dashboard Layout */}
       <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
         <Route element={<AdminLayout />}>
           <Route path={paths.adminDashboard} element={<RoleDashboardPage />} />
+          <Route path={paths.adminUsers} element={<AdminUsersPage />} />
+          <Route path={paths.adminStudents} element={<StudentsPage />} />
+          <Route path={paths.adminAcademics} element={<ClassesAcademicsPage />} />
           <Route path={paths.adminTimetable} element={<TimetablePage />} />
         </Route>
       </Route>

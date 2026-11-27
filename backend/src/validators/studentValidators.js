@@ -8,6 +8,7 @@ const contactInfoSchema = z
   .object({
     phone: z.string().trim().max(30).optional(),
     address: z.string().trim().max(250).optional(),
+    guardian_name: z.string().trim().max(120).optional(),
     guardian_phone: z.string().trim().max(30).optional(),
     photo_url: z.string().trim().max(500).optional(),
   })
@@ -22,6 +23,7 @@ export const listStudentsSchema = {
       department: z.string().trim().max(100).optional(),
       course: z.string().trim().max(100).optional(),
       section: z.string().trim().max(20).optional(),
+      class_id: z.string().trim().min(1).optional(),
       year: z.coerce.number().int().min(1).max(6).optional(),
       status: z.enum(['active', 'blocked']).optional(),
       sortBy: z.enum(['name', 'roll_no', 'year', 'department', 'course']).optional(),
@@ -30,6 +32,18 @@ export const listStudentsSchema = {
       limit: z.coerce.number().int().min(1).max(100).optional(),
     })
     .strict(),
+};
+
+export const updateSelfStudentSchema = {
+  body: z
+    .object({
+      name: z.string().trim().min(2, 'Name must be at least 2 characters.').max(120).optional(),
+      contact_info: contactInfoSchema,
+    })
+    .strict()
+    .refine((data) => Object.keys(data).length > 0, {
+      message: 'Provide at least one profile field to update.',
+    }),
 };
 
 export const getStudentSchema = {
@@ -80,6 +94,7 @@ export const createStudentSchema = {
         .trim()
         .min(2, 'Department is required.')
         .max(100),
+      class_id: z.string().trim().min(1).optional().nullable(),
       contact_info: contactInfoSchema,
       fingerprint_template_ref: z.string().trim().max(255).optional().nullable(),
     })
@@ -114,6 +129,7 @@ export const updateStudentSchema = {
         .transform((value) => value.toUpperCase())
         .optional(),
       department: z.string().trim().min(2).max(100).optional(),
+      class_id: z.string().trim().min(1).optional().nullable(),
       contact_info: contactInfoSchema,
       fingerprint_template_ref: z.string().trim().max(255).optional().nullable(),
     })

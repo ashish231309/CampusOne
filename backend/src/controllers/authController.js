@@ -86,6 +86,16 @@ export const createAuthController = (service = authService) => ({
   },
 
   me: async (req, res) => sendSuccess(res, { user: serialiseUser(req.user) }),
+
+  changePassword: async (req, res) => {
+    const result = await service.changePassword({
+      userId: req.user.id,
+      currentPassword: req.body.currentPassword,
+      newPassword: req.body.newPassword,
+      ipAddress: req.ip ?? null,
+    });
+    return sendSuccess(res, result);
+  },
 });
 
 export const authController = createAuthController();

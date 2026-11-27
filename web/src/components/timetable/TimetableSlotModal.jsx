@@ -38,38 +38,44 @@ const schema = {
   section: [required('Enter a class section.')],
 };
 
-const buildInitialValues = (slot, courses, faculty) =>
-  slot
-    ? {
-        course_id: slot.course_id ?? '',
-        faculty_id: slot.faculty_id ?? '',
-        day: slot.day ?? 'Monday',
-        start_time: slot.start_time ?? '09:00',
-        end_time: slot.end_time ?? '10:00',
-        room: slot.room ?? '',
-        section: slot.section ?? 'A',
-      }
-    : {
-        course_id: courses[0]?.id ?? '',
-        faculty_id: faculty[0]?.id ?? '',
-        day: 'Monday',
-        start_time: '09:00',
-        end_time: '10:00',
-        room: '',
-        section: 'A',
-      };
+const buildInitialValues = (slot, courses, faculty, classes, defaultClassId) => {
+  if (slot) {
+    return {
+      class_id: slot.class_id ?? '',
+      course_id: slot.course_id ?? '',
+      faculty_id: slot.faculty_id ?? '',
+      day: slot.day ?? 'Monday',
+      start_time: slot.start_time ?? '09:00',
+      end_time: slot.end_time ?? '10:00',
+      room: slot.room ?? '',
+      section: slot.section ?? 'A',
+    };
+  }
+  const chosenClass = classes.find((c) => c.id === defaultClassId) ?? null;
+  return {
+    class_id: chosenClass?.id ?? '',
+    course_id: courses[0]?.id ?? '',
+    faculty_id: faculty[0]?.id ?? '',
+    day: 'Monday',
+    start_time: '09:00',
+    end_time: '10:00',
+    room: chosenClass?.room ?? '',
+    section: chosenClass?.section ?? 'A',
+  };
+};
 
-const TimetableSlotForm = ({ slot, courses, faculty, onClose, onSave }) => {
+const TimetableSlotForm = ({ slot, courses, faculty, classes, defaultClassId, onClose, onSave }) => {
   const isEditing = Boolean(slot);
   const [conflicts, setConflicts] = useState([]);
 
   const form = useForm({
-    initialValues: buildInitialValues(slot, courses, faculty),
+    initialValues: buildInitialValues(slot, courses, faculty, classes, defaultClassId),
     schema,
     onSubmit: async (values, { setErrors, setSubmitError }) => {
       setConflicts([]);
       try {
         await onSave({
+          class_id: values.class_id || null,
           course_id: values.course_id,
           faculty_id: values.faculty_id,
           day: values.day,
@@ -92,6 +98,18 @@ const TimetableSlotForm = ({ slot, courses, faculty, onClose, onSave }) => {
       }
     },
   });
+
+  const handleClassChange = (event) => {
+    const selectedId = event.target.value;
+    form.setField('class_id', selectedId);
+    const chosen = classes.find((c) => c.id === selectedId);
+    if (chosen) {
+      form.setField('section', chosen.section);
+      if (chosen.room && !form.values.room) {
+        form.setField('room', chosen.room);
+      }
+    }
+  };
 
   const formId = 'campusone-timetable-slot-form';
 
@@ -143,6 +161,22 @@ const TimetableSlotForm = ({ slot, courses, faculty, onClose, onSave }) => {
               ))}
             </ul>
           </div>
+        ) : null}
+
+        {classes.length > 0 ? (
+          <Field
+            label="Class / Cohort (optional)"
+            hint="Assign this lecture to a specific class section."
+          >
+            <Select name="class_id" value={form.values.class_id} onChange={handleClassChange}>
+              <option value="">Any class matching course &amp; section</option>
+              {classes.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.name} ({cls.department?.code})
+                </option>
+              ))}
+            </Select>
+          </Field>
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -268,16 +302,20 @@ export const TimetableSlotModal = ({
   slot = null,
   courses = [],
   faculty = [],
+  classes = [],
+  defaultClassId = '',
   onSave,
 }) => {
   if (!open) return null;
 
   return (
     <TimetableSlotForm
-      key={slot?.id ?? 'create-slot'}
+      key={slot?.id ?? `create-slot-${defaultClassId || 'all'}`}
       slot={slot}
       courses={courses}
       faculty={faculty}
+      classes={classes}
+      defaultClassId={defaultClassId}
       onClose={onClose}
       onSave={onSave}
     />

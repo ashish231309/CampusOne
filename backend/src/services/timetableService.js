@@ -27,6 +27,15 @@ const TIMETABLE_INCLUDE = {
       },
     },
   },
+  class_section: {
+    select: {
+      id: true,
+      name: true,
+      program: true,
+      year: true,
+      section: true,
+    },
+  },
 };
 
 const departmentMatchesScope = (department, scope) => {
@@ -187,6 +196,9 @@ export const createTimetableService = ({ db = prisma, audit = writeAuditLog } = 
 
     if (query.day) filters.push({ day: query.day });
     if (query.course_id) filters.push({ course_id: query.course_id });
+    if (query.class_id && actor.role !== ROLES.STUDENT) {
+      filters.push({ class_id: query.class_id });
+    }
     if (query.faculty_id && actor.role !== ROLES.FACULTY) {
       filters.push({ faculty_id: query.faculty_id });
     }
@@ -294,6 +306,7 @@ export const createTimetableService = ({ db = prisma, audit = writeAuditLog } = 
         data: {
           course_id: payload.course_id,
           faculty_id: payload.faculty_id,
+          class_id: payload.class_id ?? null,
           room: payload.room,
           day: payload.day,
           start_time: payload.start_time,
@@ -339,6 +352,7 @@ export const createTimetableService = ({ db = prisma, audit = writeAuditLog } = 
       const merged = {
         course_id: payload.course_id ?? existing.course_id,
         faculty_id: payload.faculty_id ?? existing.faculty_id,
+        class_id: payload.class_id !== undefined ? payload.class_id : existing.class_id,
         room: payload.room ?? existing.room,
         day: payload.day ?? existing.day,
         start_time: payload.start_time ?? existing.start_time,

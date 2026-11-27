@@ -9,6 +9,7 @@ import {
   deleteStudentSchema,
   getStudentSchema,
   listStudentsSchema,
+  updateSelfStudentSchema,
   updateStudentSchema,
 } from '../validators/studentValidators.js';
 
@@ -17,6 +18,13 @@ export const createStudentRouter = (controller = studentController, authGuard = 
 
   router.use(authGuard);
 
+  router.get('/me', requireRoles(ROLES.STUDENT), controller.getSelf);
+  router.patch(
+    '/me',
+    requireRoles(ROLES.STUDENT),
+    validate(updateSelfStudentSchema),
+    controller.updateSelf,
+  );
   router.get('/', requireRoles(...ALL_ROLES), validate(listStudentsSchema), controller.list);
   router.get('/:id', requireRoles(...ALL_ROLES), validate(getStudentSchema), controller.getById);
   router.post(

@@ -42,3 +42,22 @@ export const logoutSchema = {
 export const meSchema = {
   query: z.object({}).strict(),
 };
+
+export const changePasswordSchema = {
+  body: z
+    .object({
+      currentPassword: z
+        .string({ required_error: 'Enter your current password.' })
+        .min(1, 'Enter your current password.')
+        .max(128, 'Password exceeds maximum allowed length.'),
+      newPassword: z
+        .string({ required_error: 'Enter a new password.' })
+        .min(8, 'New password must be at least 8 characters long.')
+        .max(128, 'Password exceeds maximum allowed length.'),
+    })
+    .strict()
+    .refine((data) => data.currentPassword !== data.newPassword, {
+      path: ['newPassword'],
+      message: 'New password must be different from your current password.',
+    }),
+};

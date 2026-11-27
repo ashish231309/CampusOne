@@ -71,7 +71,7 @@ export const AppLayout = ({
             <p>
               {appConfig.name} · {appConfig.tagline}
             </p>
-            <p>© {appConfig.year} Ashish Kumar</p>
+            <p>© {appConfig.year} CampusOne</p>
           </div>
         </footer>
       </div>
