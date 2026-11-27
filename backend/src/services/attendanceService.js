@@ -28,6 +28,8 @@ export const aggregateAttendance = (records = []) => {
 
   for (const rec of records) {
     const status = rec.status;
+    // Lab/Library facility entry/exit punches are logged in history without skewing lecture %
+    if (status === 'entry' || status === 'exit') continue;
     if (status === 'present') present += 1;
     else if (status === 'late') late += 1;
     else absent += 1;
@@ -455,6 +457,7 @@ export const createAttendanceService = ({ db = defaultPrisma, audit = writeAudit
           : todayCount % 2 === 0
             ? 'entry'
             : 'exit';
+      status = punchDirection;
     }
 
     const record = await db.$transaction(async (tx) => {

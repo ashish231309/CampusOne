@@ -12,6 +12,7 @@ export const paths = {
   studentFees: '/student/fees',
   studentFines: '/student/fines',
   studentNotices: '/student/notices',
+  studentEvents: '/student/events',
   studentAssessments: '/student/assessments',
   studentAssessmentTake: '/student/assessments/:id/take',
   studentResults: '/student/results',

@@ -4,6 +4,8 @@ import authRoutes from './authRoutes.js';
 import classRoutes from './classRoutes.js';
 import courseRoutes from './courseRoutes.js';
 import departmentRoutes from './departmentRoutes.js';
+import deviceRoutes from './deviceRoutes.js';
+import eventRoutes from './eventRoutes.js';
 import facultyRoutes from './facultyRoutes.js';
 import { createExamFormsRouter, createFeesRouter, createFinesRouter } from './financeRoutes.js';
 import healthRoutes from './healthRoutes.js';
@@ -27,6 +29,8 @@ export const createApiRouter = ({
   facultyRouter = facultyRoutes,
   timetableRouter = timetableRoutes,
   attendanceRouter = attendanceRoutes,
+  deviceRouter = deviceRoutes,
+  eventRouter = eventRoutes,
   feesRouter = defaultFeesRouter,
   finesRouter = defaultFinesRouter,
   examFormsRouter = defaultExamFormsRouter,
@@ -44,6 +48,8 @@ export const createApiRouter = ({
   router.use('/faculty', facultyRouter);
   router.use('/timetable', timetableRouter);
   router.use('/attendance', attendanceRouter);
+  router.use('/devices', deviceRouter);
+  router.use('/events', eventRouter);
   router.use('/fees', feesRouter);
   router.use('/fines', finesRouter);
   router.use('/exam-forms', examFormsRouter);

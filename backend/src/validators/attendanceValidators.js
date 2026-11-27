@@ -13,8 +13,8 @@ export const attendanceQuerySchema = z.object({
     .optional(),
   from: z.string().optional(),
   to: z.string().optional(),
-  source: z.enum(['biometric', 'manual', 'qr']).optional(),
-  status: z.enum(['present', 'absent', 'late']).optional(),
+  source: z.enum(['biometric', 'manual', 'qr_event']).optional(),
+  status: z.enum(['present', 'absent', 'late', 'excused', 'entry', 'exit']).optional(),
 });
 
 export const rosterQuerySchema = z.object({

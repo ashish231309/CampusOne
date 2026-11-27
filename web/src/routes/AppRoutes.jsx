@@ -21,6 +21,9 @@ const StudentsPage = lazy(() => import('../pages/StudentsPage.jsx'));
 const ClassesAcademicsPage = lazy(() => import('../pages/ClassesAcademicsPage.jsx'));
 const AdminUsersPage = lazy(() => import('../pages/AdminUsersPage.jsx'));
 const NoticesPage = lazy(() => import('../pages/NoticesPage.jsx'));
+const EventsPage = lazy(() => import('../pages/EventsPage.jsx'));
+const EventQrProjectorPage = lazy(() => import('../pages/EventQrProjectorPage.jsx'));
+const DevicesPage = lazy(() => import('../pages/admin/DevicesPage.jsx'));
 
 const StudentDashboardPage = lazy(() => import('../pages/student/StudentDashboardPage.jsx'));
 const StudentAttendancePage = lazy(() => import('../pages/student/StudentAttendancePage.jsx'));
@@ -48,6 +51,7 @@ export const AppRoutes = () => (
           <Route path={paths.studentDashboard} element={<StudentDashboardPage />} />
           <Route path={paths.studentAttendance} element={<StudentAttendancePage />} />
           <Route path={paths.studentTimetable} element={<TimetablePage />} />
+          <Route path={paths.studentEvents} element={<EventsPage />} />
           <Route path={paths.studentFees} element={<StudentFeesPage />} />
           <Route path={paths.studentFines} element={<StudentFinesPage />} />
           <Route path={paths.studentNotices} element={<NoticesPage />} />
@@ -72,6 +76,8 @@ export const AppRoutes = () => (
           <Route path={paths.authorityStudents} element={<StudentsPage />} />
           <Route path={paths.authorityClasses} element={<ClassesAcademicsPage />} />
           <Route path={paths.authorityTimetable} element={<TimetablePage />} />
+          <Route path={paths.authorityEvents} element={<EventsPage />} />
+          <Route path={paths.authorityEventQr} element={<EventQrProjectorPage />} />
           <Route path={paths.authorityNotices} element={<NoticesPage />} />
         </Route>
       </Route>
@@ -84,6 +90,9 @@ export const AppRoutes = () => (
           <Route path={paths.adminStudents} element={<StudentsPage />} />
           <Route path={paths.adminAcademics} element={<ClassesAcademicsPage />} />
           <Route path={paths.adminTimetable} element={<TimetablePage />} />
+          <Route path={paths.adminDevices} element={<DevicesPage />} />
+          <Route path={paths.adminEvents} element={<EventsPage />} />
+          <Route path={paths.adminEventQr} element={<EventQrProjectorPage />} />
         </Route>
       </Route>
 

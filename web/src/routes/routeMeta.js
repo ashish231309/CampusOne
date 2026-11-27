@@ -13,6 +13,7 @@ export const routeMeta = [
   { path: paths.studentFees, label: 'Fees & Payments', title: `Fees — ${appConfig.name}` },
   { path: paths.studentFines, label: 'Fines', title: `Fines — ${appConfig.name}` },
   { path: paths.studentNotices, label: 'Notices & Alerts', title: `Notices — ${appConfig.name}` },
+  { path: paths.studentEvents, label: 'Campus Events & QR', title: `Events — ${appConfig.name}` },
   { path: paths.studentAssessments, label: 'Assessments', title: `Assessments — ${appConfig.name}` },
   { path: paths.studentAssessmentTake, label: 'Proctored Exam', title: `Exam — ${appConfig.name}` },
   { path: paths.studentResults, label: 'Results & Marks', title: `Results — ${appConfig.name}` },
