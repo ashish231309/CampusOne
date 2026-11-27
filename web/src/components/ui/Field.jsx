@@ -110,6 +110,8 @@ export const TextInput = forwardRef(function TextInput({ hasError, className, ..
   );
 });
 
+export const Input = TextInput;
+
 export const Select = forwardRef(function Select(
   { hasError, isActive = false, className, children, ...rest },
   ref,

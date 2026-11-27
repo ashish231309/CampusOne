@@ -1,4 +1,15 @@
-import { CalendarDays, Layers, LayoutDashboard, Shield, Users } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bell,
+  CalendarDays,
+  CreditCard,
+  Layers,
+  LayoutDashboard,
+  Shield,
+  UserCheck,
+  UserCircle,
+  Users,
+} from 'lucide-react';
 
 import { ROLES } from '../constants/roles.js';
 import { paths } from '../routes/paths.js';
@@ -9,7 +20,12 @@ export const roleNavigation = {
       label: 'Student Portal',
       items: [
         { to: paths.studentDashboard, label: 'Overview', icon: LayoutDashboard, match: 'exact' },
-        { to: paths.studentTimetable, label: 'Weekly timetable', icon: CalendarDays, match: 'exact' },
+        { to: paths.studentAttendance, label: 'Attendance', icon: UserCheck, match: 'exact' },
+        { to: paths.studentTimetable, label: 'Timetable', icon: CalendarDays, match: 'exact' },
+        { to: paths.studentFees, label: 'Fees & exam forms', icon: CreditCard, match: 'exact' },
+        { to: paths.studentFines, label: 'Fines', icon: AlertTriangle, match: 'exact' },
+        { to: paths.studentNotices, label: 'Notices & alerts', icon: Bell, match: 'exact' },
+        { to: paths.studentProfile, label: 'My profile', icon: UserCircle, match: 'exact' },
       ],
     },
   ],
@@ -19,13 +35,9 @@ export const roleNavigation = {
       label: 'Faculty Desk',
       items: [
         { to: paths.facultyDashboard, label: 'Overview', icon: LayoutDashboard, match: 'exact' },
-        {
-          to: paths.facultyTimetable,
-          label: 'Teaching timetable',
-          icon: CalendarDays,
-          match: 'exact',
-        },
+        { to: paths.facultyTimetable, label: 'Teaching timetable', icon: CalendarDays, match: 'exact' },
         { to: paths.facultyStudents, label: 'Assigned students', icon: Users, match: 'exact' },
+        { to: paths.facultyNotices, label: 'Notices & alerts', icon: Bell, match: 'exact' },
       ],
     },
   ],
@@ -37,12 +49,8 @@ export const roleNavigation = {
         { to: paths.authorityDashboard, label: 'Overview', icon: LayoutDashboard, match: 'exact' },
         { to: paths.authorityStudents, label: 'Students', icon: Users, match: 'exact' },
         { to: paths.authorityClasses, label: 'Classes & branches', icon: Layers, match: 'exact' },
-        {
-          to: paths.authorityTimetable,
-          label: 'Timetable manager',
-          icon: CalendarDays,
-          match: 'exact',
-        },
+        { to: paths.authorityTimetable, label: 'Timetable manager', icon: CalendarDays, match: 'exact' },
+        { to: paths.authorityNotices, label: 'Notices & broadcasts', icon: Bell, match: 'exact' },
       ],
     },
   ],
@@ -55,12 +63,7 @@ export const roleNavigation = {
         { to: paths.adminUsers, label: 'Users & passwords', icon: Shield, match: 'exact' },
         { to: paths.adminStudents, label: 'Students', icon: Users, match: 'exact' },
         { to: paths.adminAcademics, label: 'Classes & academics', icon: Layers, match: 'exact' },
-        {
-          to: paths.adminTimetable,
-          label: 'Master timetable',
-          icon: CalendarDays,
-          match: 'exact',
-        },
+        { to: paths.adminTimetable, label: 'Master timetable', icon: CalendarDays, match: 'exact' },
       ],
     },
   ],

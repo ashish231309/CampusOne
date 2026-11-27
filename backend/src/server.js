@@ -1,14 +1,18 @@
+import http from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { checkDatabaseHealth, disconnectDatabase } from './config/prisma.js';
+import { initSocketServer } from './config/socket.js';
 import { logger } from './utils/logger.js';
 
 const app = createApp();
+const server = http.createServer(app);
+initSocketServer(server);
 
-const server = app.listen(env.port, env.host, async () => {
+server.listen(env.port, env.host, async () => {
   logger.info(
     'server',
-    `CampusOne API listening on http://${env.host}:${env.port}${env.apiPrefix} (${env.nodeEnv})`,
+    `CampusOne API + Socket.io listening on http://${env.host}:${env.port}${env.apiPrefix} (${env.nodeEnv})`,
   );
 
   const db = await checkDatabaseHealth();

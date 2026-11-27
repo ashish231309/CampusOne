@@ -1,4 +1,4 @@
-import { mobileEnv } from '../config/env';
+import { getApiBaseUrl } from './apiClient';
 import { tokenStorage } from './tokenStorage';
 
 const MOBILE_HEADERS = {
@@ -26,7 +26,7 @@ const parseResponse = async (response) => {
 
 export const authApi = {
   async login({ email, password }) {
-    const response = await fetch(`${mobileEnv.apiBaseUrl}/auth/login`, {
+    const response = await fetch(`${getApiBaseUrl()}/auth/login`, {
       method: 'POST',
       headers: MOBILE_HEADERS,
       body: JSON.stringify({ email, password, clientType: 'mobile' }),
@@ -46,7 +46,7 @@ export const authApi = {
       throw new Error('No stored refresh token found.');
     }
 
-    const response = await fetch(`${mobileEnv.apiBaseUrl}/auth/refresh`, {
+    const response = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
       method: 'POST',
       headers: MOBILE_HEADERS,
       body: JSON.stringify({ refreshToken, clientType: 'mobile' }),
@@ -66,7 +66,7 @@ export const authApi = {
       throw new Error('Not signed in.');
     }
 
-    const response = await fetch(`${mobileEnv.apiBaseUrl}/auth/me`, {
+    const response = await fetch(`${getApiBaseUrl()}/auth/me`, {
       method: 'GET',
       headers: {
         ...MOBILE_HEADERS,
@@ -80,7 +80,7 @@ export const authApi = {
   async logout() {
     const refreshToken = await tokenStorage.getRefreshToken();
     try {
-      await fetch(`${mobileEnv.apiBaseUrl}/auth/logout`, {
+      await fetch(`${getApiBaseUrl()}/auth/logout`, {
         method: 'POST',
         headers: MOBILE_HEADERS,
         body: JSON.stringify(refreshToken ? { refreshToken } : {}),

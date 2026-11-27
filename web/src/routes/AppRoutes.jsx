@@ -20,6 +20,14 @@ const TimetablePage = lazy(() => import('../pages/TimetablePage.jsx'));
 const StudentsPage = lazy(() => import('../pages/StudentsPage.jsx'));
 const ClassesAcademicsPage = lazy(() => import('../pages/ClassesAcademicsPage.jsx'));
 const AdminUsersPage = lazy(() => import('../pages/AdminUsersPage.jsx'));
+const NoticesPage = lazy(() => import('../pages/NoticesPage.jsx'));
+
+const StudentDashboardPage = lazy(() => import('../pages/student/StudentDashboardPage.jsx'));
+const StudentAttendancePage = lazy(() => import('../pages/student/StudentAttendancePage.jsx'));
+const StudentFeesPage = lazy(() => import('../pages/student/StudentFeesPage.jsx'));
+const StudentFinesPage = lazy(() => import('../pages/student/StudentFinesPage.jsx'));
+const StudentProfilePage = lazy(() => import('../pages/student/StudentProfilePage.jsx'));
+
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage.jsx'));
 
 export const AppRoutes = () => (
@@ -37,8 +45,13 @@ export const AppRoutes = () => (
       {/* Student Dashboard Layout */}
       <Route element={<ProtectedRoute allowedRoles={[ROLES.STUDENT]} />}>
         <Route element={<StudentLayout />}>
-          <Route path={paths.studentDashboard} element={<RoleDashboardPage />} />
+          <Route path={paths.studentDashboard} element={<StudentDashboardPage />} />
+          <Route path={paths.studentAttendance} element={<StudentAttendancePage />} />
           <Route path={paths.studentTimetable} element={<TimetablePage />} />
+          <Route path={paths.studentFees} element={<StudentFeesPage />} />
+          <Route path={paths.studentFines} element={<StudentFinesPage />} />
+          <Route path={paths.studentNotices} element={<NoticesPage />} />
+          <Route path={paths.studentProfile} element={<StudentProfilePage />} />
         </Route>
       </Route>
 
@@ -48,6 +61,7 @@ export const AppRoutes = () => (
           <Route path={paths.facultyDashboard} element={<RoleDashboardPage />} />
           <Route path={paths.facultyTimetable} element={<TimetablePage />} />
           <Route path={paths.facultyStudents} element={<StudentsPage />} />
+          <Route path={paths.facultyNotices} element={<NoticesPage />} />
         </Route>
       </Route>
 
@@ -58,6 +72,7 @@ export const AppRoutes = () => (
           <Route path={paths.authorityStudents} element={<StudentsPage />} />
           <Route path={paths.authorityClasses} element={<ClassesAcademicsPage />} />
           <Route path={paths.authorityTimetable} element={<TimetablePage />} />
+          <Route path={paths.authorityNotices} element={<NoticesPage />} />
         </Route>
       </Route>
 
