@@ -15,7 +15,6 @@ import { paths } from './paths.js';
 
 const LandingPage = lazy(() => import('../pages/LandingPage.jsx'));
 const LoginPage = lazy(() => import('../pages/LoginPage.jsx'));
-const RoleDashboardPage = lazy(() => import('../pages/RoleDashboardPage.jsx'));
 const TimetablePage = lazy(() => import('../pages/TimetablePage.jsx'));
 const StudentsPage = lazy(() => import('../pages/StudentsPage.jsx'));
 const ClassesAcademicsPage = lazy(() => import('../pages/ClassesAcademicsPage.jsx'));
@@ -23,7 +22,6 @@ const AdminUsersPage = lazy(() => import('../pages/AdminUsersPage.jsx'));
 const NoticesPage = lazy(() => import('../pages/NoticesPage.jsx'));
 const EventsPage = lazy(() => import('../pages/EventsPage.jsx'));
 const EventQrProjectorPage = lazy(() => import('../pages/EventQrProjectorPage.jsx'));
-const DevicesPage = lazy(() => import('../pages/admin/DevicesPage.jsx'));
 
 const StudentDashboardPage = lazy(() => import('../pages/student/StudentDashboardPage.jsx'));
 const StudentAttendancePage = lazy(() => import('../pages/student/StudentAttendancePage.jsx'));
@@ -38,6 +36,15 @@ const FacultyDashboardPage = lazy(() => import('../pages/faculty/FacultyDashboar
 const FacultyAttendancePage = lazy(() => import('../pages/faculty/FacultyAttendancePage.jsx'));
 const FacultyMarksPage = lazy(() => import('../pages/faculty/FacultyMarksPage.jsx'));
 const FacultyAssessmentsPage = lazy(() => import('../pages/faculty/FacultyAssessmentsPage.jsx'));
+
+const AuthorityDashboardPage = lazy(() => import('../pages/authority/AuthorityDashboardPage.jsx'));
+const AuthorityFinanceExamsPage = lazy(() => import('../pages/authority/AuthorityFinanceExamsPage.jsx'));
+const AuthorityDisciplinaryPage = lazy(() => import('../pages/authority/AuthorityDisciplinaryPage.jsx'));
+
+const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage.jsx'));
+const DevicesPage = lazy(() => import('../pages/admin/DevicesPage.jsx'));
+const AdminAuditLogsPage = lazy(() => import('../pages/admin/AdminAuditLogsPage.jsx'));
+const AdminOverridesPage = lazy(() => import('../pages/admin/AdminOverridesPage.jsx'));
 
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage.jsx'));
 
@@ -86,7 +93,9 @@ export const AppRoutes = () => (
       {/* Higher Authority Dashboard Layout (HOD / Registrar / Dean) */}
       <Route element={<ProtectedRoute allowedRoles={[ROLES.AUTHORITY]} />}>
         <Route element={<AuthorityLayout />}>
-          <Route path={paths.authorityDashboard} element={<RoleDashboardPage />} />
+          <Route path={paths.authorityDashboard} element={<AuthorityDashboardPage />} />
+          <Route path={paths.authorityFinance} element={<AuthorityFinanceExamsPage />} />
+          <Route path={paths.authorityDisciplinary} element={<AuthorityDisciplinaryPage />} />
           <Route path={paths.authorityStudents} element={<StudentsPage />} />
           <Route path={paths.authorityClasses} element={<ClassesAcademicsPage />} />
           <Route path={paths.authorityTimetable} element={<TimetablePage />} />
@@ -99,7 +108,7 @@ export const AppRoutes = () => (
       {/* System Administrator Dashboard Layout */}
       <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
         <Route element={<AdminLayout />}>
-          <Route path={paths.adminDashboard} element={<RoleDashboardPage />} />
+          <Route path={paths.adminDashboard} element={<AdminDashboardPage />} />
           <Route path={paths.adminUsers} element={<AdminUsersPage />} />
           <Route path={paths.adminStudents} element={<StudentsPage />} />
           <Route path={paths.adminAcademics} element={<ClassesAcademicsPage />} />
@@ -107,6 +116,8 @@ export const AppRoutes = () => (
           <Route path={paths.adminDevices} element={<DevicesPage />} />
           <Route path={paths.adminEvents} element={<EventsPage />} />
           <Route path={paths.adminEventQr} element={<EventQrProjectorPage />} />
+          <Route path={paths.adminOverrides} element={<AdminOverridesPage />} />
+          <Route path={paths.adminAuditLogs} element={<AdminAuditLogsPage />} />
         </Route>
       </Route>
 

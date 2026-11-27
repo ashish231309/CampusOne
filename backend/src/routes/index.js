@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import adminRoutes from './adminRoutes.js';
+import analyticsRoutes from './analyticsRoutes.js';
 import assessmentRoutes from './assessmentRoutes.js';
 import attendanceRoutes from './attendanceRoutes.js';
 import authRoutes from './authRoutes.js';
@@ -6,6 +8,7 @@ import classRoutes from './classRoutes.js';
 import courseRoutes from './courseRoutes.js';
 import departmentRoutes from './departmentRoutes.js';
 import deviceRoutes from './deviceRoutes.js';
+import disciplinaryRoutes from './disciplinaryRoutes.js';
 import eventRoutes from './eventRoutes.js';
 import facultyRoutes from './facultyRoutes.js';
 import { createExamFormsRouter, createFeesRouter, createFinesRouter } from './financeRoutes.js';
@@ -39,6 +42,9 @@ export const createApiRouter = ({
   noticeRouter = noticeRoutes,
   marksRouter = marksRoutes,
   assessmentRouter = assessmentRoutes,
+  disciplinaryRouter = disciplinaryRoutes,
+  analyticsRouter = analyticsRoutes,
+  adminRouter = adminRoutes,
 } = {}) => {
   const router = Router();
 
@@ -60,6 +66,9 @@ export const createApiRouter = ({
   router.use('/notices', noticeRouter);
   router.use('/marks', marksRouter);
   router.use('/assessments', assessmentRouter);
+  router.use('/disciplinary', disciplinaryRouter);
+  router.use('/analytics', analyticsRouter);
+  router.use('/admin', adminRouter);
 
   return router;
 };
